@@ -1,0 +1,2691 @@
+:root {
+  --light: #d9d9d9;
+  --dark: #191818;
+  --ink: #191818;
+  --paper: #f2f2f2;
+  --accent: #d9e14d;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.page {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;   /* anchor for the overlaying page cards */
+}
+
+#root {
+  padding-bottom: 40px;
+}
+
+/* ============ CARD ============
+   The card is a CONTAINER: every internal size uses cqw units
+   (1cqw = 1% of the card's own width), so the whole card scales
+   as one unit in any viewport — preview pane, full browser, mobile. */
+.card {
+  position: relative;
+  container-type: inline-size;
+  width: min(1150px, 90%);
+  aspect-ratio: 1400 / 780;
+  border-radius: clamp(20px, 3.14cqw, 44px);
+  overflow: hidden;
+  background: var(--light);
+  box-shadow: 0 30px 80px rgba(25, 24, 24, 0.18);
+}
+
+.card-top {
+  position: absolute;
+  inset: 0 0 62% 0;
+  background: var(--light);
+}
+
+.card-bottom {
+  position: absolute;
+  inset: 38% 0 0 0;
+  background: var(--dark);
+}
+
+/* ============ KOI POND (top area) ============ */
+.koi-zone {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: calc(38% + 1px);
+  overflow: hidden;
+}
+
+.koi-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.koi-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.pond-status {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  font-size: 10px;
+  font-family: ui-monospace, monospace;
+  color: rgba(255, 255, 255, 0.55);
+  z-index: 5;
+  pointer-events: none;
+}
+
+/* ============ KOI POND (top area) ============ */
+.koi-zone {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: calc(38% + 1px);
+  overflow: hidden;
+}
+
+.koi-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.koi-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+}
+
+.pond-status {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  font-size: 10px;
+  font-family: ui-monospace, monospace;
+  color: rgba(255, 255, 255, 0.55);
+  z-index: 5;
+  pointer-events: none;
+}
+
+/* ============ WATER (top area) ============ */
+.koi-zone {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 38%;
+  overflow: hidden;
+}
+
+.water-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.water-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.water-status {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  font-size: 10px;
+  font-family: ui-monospace, monospace;
+  color: rgba(255, 255, 255, 0.55);
+  z-index: 5;
+  pointer-events: none;
+}
+
+/* ============ DAY-CYCLE SLIDER (OUTSIDE banner, above top-right) ============ */
+.day-slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 7;
+  /* left padding matches the LIVE button's vertical padding (6px) so the
+     gap from the pill's left edge to LIVE equals the gap above/below it */
+  padding: 6px 11px 6px 6px;
+  border-radius: 999px;
+  background: #191818;
+  /* blur in on mount AND on every return from another page — scoped to
+     :not(.is-blurred) so the animation is removed when the blur-out class
+     lands (a running animation would override the transition) and
+     re-applied on return (blur in again). `backwards` = the end state
+     never persists. */
+  animation: slider-blur-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.day-slider.is-blurred {
+  animation: none;   /* let the transition own opacity/filter */
+}
+
+@keyframes slider-blur-in {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+.day-slider .day-label {
+  color: rgba(255, 255, 255, 0.85);
+  flex: none;
+}
+.day-slider input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 170px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.30);
+  outline: none;
+  cursor: pointer;
+}
+.day-slider input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+.day-slider input[type='range']::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: none;
+}
+.day-slider .day-live {
+  -webkit-appearance: none;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: #ffffff;
+  color: #0a0f14;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  font-family: ui-monospace, monospace;
+  padding: 6px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  line-height: 1;
+  text-align: center;
+  text-indent: 2px;         /* fixed nudge — counteracts letter-spacing trailing space */
+  transition: background 0.15s ease;
+}
+.day-slider .day-live:hover {
+  background: #f2f2f2;
+}
+
+/* ============ HOME SOCIALS (X + GitHub) ============
+   Desktop: just below the water banner (under the clock), in the dark
+   content area — NOT inside the WebGL banner.
+   Mobile: bottom right, above the meta row. */
+.home-socials {
+  position: absolute;
+  top: calc(38% + 14px);   /* below the banner seam, in the dark area */
+  right: 2.3%;   /* 30% closer to the right edge than 3.25% */
+  z-index: 8;
+  display: flex;
+  gap: 18px;   /* breathing room between the two logos */
+}
+
+.home-social {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* plain logo — no pill, no border, no text */
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.home-social:hover {
+  transform: scale(1.08);
+  opacity: 0.85;
+}
+
+.home-social:active {
+  transform: scale(0.94);
+}
+
+.home-social img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+
+/* GitHub's glyph is optically smaller than X's — bump it so both read
+   the same size */
+.home-social img[alt='GitHub'] {
+  width: 30px;
+  height: 30px;
+}
+
+/* ============ WORK WITH ME (bottom right, eyes follow cursor) ============ */
+.work-with-me {
+  position: absolute;
+  right: 2.6%;   /* 60% further right than before — on the socials' line */
+  bottom: 5%;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 23px;   /* left side stretched 5% (~9px) wider */
+  border-radius: 999px;
+  background: #ffffff;
+  color: #151515;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 15px;     /* bigger text */
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.work-with-me:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+}
+
+.work-with-me:active {
+  transform: translateY(0);
+}
+
+/* two eyes per the Figma design (1:19) — tall ovals in the card's dark
+   colour, white highlight filling the eye and touching the edges */
+.follow-eyes {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  position: relative;   /* anchor for the blush ovals — without this they
+                           position against the button and land off-center */
+}
+
+.follow-eye {
+  position: relative;
+  width: 20px;
+  height: 38px;   /* rx:ry = 106:204 ≈ 1:1.92 */
+  border-radius: 50%;
+  background: #151515;   /* same dark as the card */
+  overflow: hidden;
+  transition: transform 0.15s ease-in-out;   /* blink squash */
+}
+
+/* blink — the oval squashes to a slit (glint clipped by overflow) */
+.follow-eyes.is-blinking .follow-eye {
+  transform: scaleY(0.06);
+}
+
+/* white highlight — Figma: 76.9% × 43.6% of the eye, CENTERED so the
+   orbit is symmetric (the JS -50% offsets + radius sweep the whole eye
+   edge to edge — no side is constrained) */
+.follow-glint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 76.9%;
+  height: 43.6%;
+  border-radius: 50%;
+  background: #ffffff;
+  display: block;
+  will-change: transform;
+}
+
+/* blush ovals — Figma: #FF2E2E, ~88% of the eye's rx, centered on the
+   eye's bottom edge, offset outward. ALL values are % of the eyes
+   container so the blush scales with the eyes at every size (desktop
+   46×38, mobile 40×32 — never drifts off). Hidden by default; fades in
+   slowly on hover / touch (like a blush). */
+.follow-blush {
+  position: absolute;
+  width: 38.26%;   /* 88% of an eye's width (eye = 43.48% of container) */
+  height: 22.7%;   /* 22.7% of the eye's height (Figma 92.51/408) */
+  border-radius: 50%;
+  background: #ff2e2e;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+
+.follow-blush.left {
+  left: -7.6%;     /* pokes out the left edge, under the left eye */
+  top: 88.2%;      /* center sits on the eyes' bottom edge */
+}
+
+.follow-blush.right {
+  left: 73.9%;     /* under the right eye, offset outward */
+  top: 88.2%;
+}
+
+.work-with-me:hover .follow-blush,
+.work-with-me.is-touched .follow-blush {
+  opacity: 1;
+}
+
+/* ============ WORK WITH ME COMPONENT (components page) ============
+   Self-contained copy of the home button — scoped wwm- classes so the
+   home page's .work-with-me styles are untouched. */
+.wwm-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 23px;   /* left side stretched like the home one */
+  border-radius: 999px;
+  background: #ffffff;
+  color: #151515;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  touch-action: manipulation;
+  /* button reset — it's a <button> now (no mailto on the components
+     page; click blooms the blush for 5s instead) */
+  border: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wwm-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+}
+
+.wwm-button:active {
+  transform: translateY(0);
+}
+
+.wwm-eyes {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  position: relative;   /* anchor for the blush ovals */
+}
+
+.wwm-eye {
+  position: relative;
+  width: 20px;
+  height: 38px;   /* rx:ry = 106:204 ≈ 1:1.92 */
+  border-radius: 50%;
+  background: #151515;   /* same dark as the card */
+  overflow: hidden;
+  transition: transform 0.15s ease-in-out;   /* blink squash */
+}
+
+/* blink — the oval squashes to a slit (glint clipped by overflow) */
+.wwm-eyes.is-blinking .wwm-eye {
+  transform: scaleY(0.06);
+}
+
+.wwm-glint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 76.9%;
+  height: 43.6%;
+  border-radius: 50%;
+  background: #ffffff;
+  display: block;
+  will-change: transform;
+}
+
+/* blush ovals — same % geometry as the home eyes */
+.wwm-blush {
+  position: absolute;
+  width: 38.26%;
+  height: 22.7%;
+  border-radius: 50%;
+  background: #ff2e2e;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+
+.wwm-blush.left {
+  left: -7.6%;
+  top: 88.2%;
+}
+
+.wwm-blush.right {
+  left: 73.9%;
+  top: 88.2%;
+}
+
+.wwm-button:hover .wwm-blush,
+.wwm-button.is-touched .wwm-blush {
+  opacity: 1;
+}
+
+/* inside the expanded card / preview — normal size, centered */
+.component-card.is-expanded .wwm-button,
+.component-preview .wwm-button {
+  margin: auto;
+}
+
+/* ============ PHOTO TILE ============ */
+.photo-tile {
+  position: absolute;
+  left: 6.5%;
+  top: 38%;
+  transform: translateY(-50%);
+  width: clamp(100px, 15.7cqw, 220px);
+  height: clamp(100px, 15.7cqw, 220px);
+  border-radius: clamp(18px, 2.57cqw, 36px);
+  border: clamp(3px, 0.43cqw, 6px) solid var(--dark);
+  overflow: hidden;
+  background: var(--light);
+  z-index: 2;
+}
+
+.photo-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ============ CONTENT (below photo, aligned) ============ */
+.content {
+  position: absolute;
+  top: 53.4%;            /* 30% up, then 10% back down (9px ≈ 1.4%) */
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 0 6.5% 5% 6.5%;
+  pointer-events: none;
+}
+
+.name-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(6px, 0.7cqw, 10px);
+}
+
+.name {
+  font-size: clamp(32px, 6cqw, 84px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+  color: var(--paper);
+}
+
+.role {
+  font-size: clamp(11px, 1.14cqw, 16px);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgba(242, 242, 242, 0.55);
+}
+
+.tagline {
+  margin-top: clamp(19px, 2.04cqw, 27px);   /* +10% down from 1.6cqw */
+  max-width: 46ch;
+  font-size: clamp(15px, 1.63cqw, 23px);    /* +15% from 1.42cqw */
+  line-height: 1.55;
+  color: rgba(242, 242, 242, 0.78);
+}
+
+.meta-row {
+  margin-top: auto;
+  padding-top: clamp(18px, 2.2cqw, 30px);
+  display: flex;
+  gap: clamp(14px, 2cqw, 28px);
+  flex-wrap: wrap;
+}
+
+.meta {
+  font-size: clamp(10px, 0.93cqw, 13px);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(242, 242, 242, 0.45);
+}
+
+/* ============ TABLET (narrow preview panes) ============ */
+@media (max-width: 900px) {
+  #root {
+    padding: 16px;
+  }
+}
+
+/* ============ MOBILE (stacked layout) ============ */
+@media (max-width: 768px) {
+  #root {
+    padding: 84px 12px 28px;   /* more top negative space (slider zone) + bottom */
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    aspect-ratio: auto;
+    width: 100%;          /* unified with about/archive/contact (was 90% → narrower) */
+    border-radius: 24px;
+    /* Safari won't clip the GPU-composited WebGL canvas to border-radius;
+       clip-path forces the clipping group so the top corners stay round */
+    -webkit-clip-path: inset(0 round 24px);
+    clip-path: inset(0 round 24px);
+  }
+
+  .card-top {
+    position: relative;
+    inset: auto;
+    height: 180px;
+    flex: none;
+  }
+
+  .card-bottom {
+    /* absolute overlay: the dark section stretches to the card's bottom
+       edge even when the card grows with content (auto height) */
+    position: absolute;
+    top: 180px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: 0 0 24px 24px;
+  }
+
+  .koi-zone {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 180px;
+  }
+
+  .koi-zone {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 180px;
+  }
+
+  .koi-zone {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 180px;
+  }
+
+  .photo-tile {
+    width: 96px;
+    height: 96px;
+    top: 180px;
+    left: 5%;
+    border-width: 4px;
+    border-radius: 20px;
+  }
+
+  /* mobile: socials bottom right — same 5.1% spacing as the button,
+     mirrored — unified */
+  .home-socials {
+    top: auto;
+    right: 5.1%;
+    bottom: 3.6%;   /* same as the button — unified */
+  }
+
+  .home-social img {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* mobile: work-with-me bottom LEFT — same spacing as desktop, mirrored
+     (desktop right 2.6% / bottom 5% → mobile left 2.6% / bottom 5%) */
+  .work-with-me {
+    left: 3.6%;   /* 0.5% left of the 4.1% position */
+    right: auto;
+    bottom: 3.6%;   /* bottom gap = left gap — unified */
+    padding: 7px 13px;
+    font-size: 13px;
+    gap: 8px;
+    touch-action: manipulation;   /* no 300ms tap delay */
+  }
+
+  .follow-eye {
+    width: 17px;
+    height: 32px;   /* same 1:1.92 ratio */
+  }
+
+  .follow-glint {
+    width: 76.9%;
+    height: 43.6%;
+  }
+
+  .content {
+    position: static;
+    padding: 50px 5% 24px;   /* flows — card grows with content, never clips */
+    justify-content: flex-start;
+  }
+
+  .meta-row {
+    margin-top: 12px;        /* explicit — auto collapses in an auto-height card */
+    padding-top: 0;
+    margin-bottom: clamp(7px, 1.9vh, 15px);   /* 15% more down from 18px */
+  }
+
+  .name {
+    font-size: 36px;
+  }
+
+  .role {
+    font-size: 11px;
+  }
+
+  .tagline {
+    font-size: 13px;
+  }
+
+  .meta {
+    font-size: 10px;
+  }
+
+  .meta-row {
+    gap: 14px;
+  }
+}
+
+/* ============ FLAP CLOCK (bottom right, inside banner) ============ */
+.water-wrap .split-flap-text {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0.94;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+}
+
+/* ============ SPLIT FLAP TEXT (clock) ============ */
+.split-flap-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--split-flap-gap, 6px);
+  color: var(--split-flap-text-color, #f8fafc);
+  font-family: 'SFMono-Regular', 'Roboto Mono', 'Cascadia Code', 'Liberation Mono', Menlo, monospace;
+  font-size: var(--split-flap-font-size, 52px);
+  font-weight: 760;
+  line-height: 1;
+  letter-spacing: 0.035em;
+  white-space: pre;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+.split-flap-text__tile {
+  position: relative;
+  width: 0.78em;
+  height: 1.08em;
+  overflow: hidden;
+  border-radius: var(--split-flap-radius, 8px);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.16), transparent 44%),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--split-flap-tile-color, #111827) 82%, white),
+      var(--split-flap-tile-color, #111827)
+    );
+  box-shadow:
+    0 0.035em 0.08em rgba(255, 255, 255, 0.08) inset,
+    0 -0.05em 0.1em rgba(0, 0, 0, 0.38) inset,
+    0 0.16em 0.38em rgba(0, 0, 0, 0.28);
+  perspective: 520px;
+  transform-style: preserve-3d;
+  isolation: isolate;
+}
+.split-flap-text__tile::before {
+  content: '';
+  position: absolute;
+  z-index: 8;
+  top: calc(50% - 0.5px);
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.18) 18%,
+    rgba(0, 0, 0, 0.64) 50%,
+    rgba(255, 255, 255, 0.14) 82%,
+    transparent
+  );
+  box-shadow:
+    0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 1px 0 rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.split-flap-text__tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: inherit;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2) inset;
+  pointer-events: none;
+}
+.split-flap-text__half,
+.split-flap-text__flap {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 50%;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 34%), var(--split-flap-tile-color, #111827);
+  backface-visibility: hidden;
+}
+.split-flap-text__half--top,
+.split-flap-text__flap--front {
+  top: 0;
+}
+.split-flap-text__half--bottom,
+.split-flap-text__flap--back {
+  bottom: 0;
+}
+.split-flap-text__half--bottom,
+.split-flap-text__flap--back {
+  background:
+    linear-gradient(0deg, rgba(255, 255, 255, 0.06), transparent 38%),
+    color-mix(in srgb, var(--split-flap-tile-color, #111827) 92%, black);
+}
+.split-flap-text__char {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 200%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--split-flap-text-color, #f8fafc);
+  text-shadow:
+    0 0.025em 0 rgba(255, 255, 255, 0.16),
+    0 0.09em 0.16em rgba(0, 0, 0, 0.42);
+}
+.split-flap-text__half--top .split-flap-text__char,
+.split-flap-text__flap--front .split-flap-text__char {
+  top: 0;
+}
+.split-flap-text__half--bottom .split-flap-text__char,
+.split-flap-text__flap--back .split-flap-text__char {
+  bottom: 0;
+}
+.split-flap-text__flap {
+  z-index: 6;
+  will-change: transform, filter;
+  transform-style: preserve-3d;
+}
+.split-flap-text__flap--front {
+  transform-origin: center bottom;
+  animation: split-flap-front var(--split-flap-flip-duration, 0.12s) cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.split-flap-text__flap--back {
+  transform-origin: center top;
+  transform: rotateX(90deg);
+  animation: split-flap-back var(--split-flap-flip-duration, 0.12s) cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@keyframes split-flap-front {
+  0% { transform: rotateX(0deg); filter: brightness(1.08); }
+  100% { transform: rotateX(-90deg); filter: brightness(0.52); }
+}
+@keyframes split-flap-back {
+  0%, 45% { transform: rotateX(90deg); filter: brightness(0.58); }
+  100% { transform: rotateX(0deg); filter: brightness(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .split-flap-text__flap { animation: none !important; }
+}
+
+
+
+
+
+/* ============ ABOUT PAGE ============
+   Solid dark (#151515 — the home pill's colour), NO gradients anywhere */
+.about-page {
+  width: min(1150px, 90%);
+  aspect-ratio: 1400 / 780;   /* IDENTICAL to the home card — same size,
+                                 predictable, never morphs */
+  border-radius: clamp(20px, 3.14cqw, 44px);
+  background: #151515;
+  box-shadow: 0 30px 80px rgba(25, 24, 24, 0.18);
+  padding: clamp(18px, 2.2cqw, 30px) clamp(44px, 6cqw, 88px) clamp(49px, 5.2cqw, 69px);   /* same as archive + contact */
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.3cqw, 18px);
+  color: #f2f2f2;
+  overflow: hidden;
+}
+.about-head {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 0.7cqw, 10px);
+  margin-top: clamp(0px, 0.6vw, 8px);   /* −21px: whole about block up 4% */
+}
+.about-kicker {
+  font-size: clamp(10px, 0.93cqw, 13px);
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #a6a6a6;   /* slight dark white / grey */
+}
+.about-title {
+  font-size: clamp(30px, 5.2cqw, 72px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+  color: #f2f2f2;
+}
+.about-bio {
+  max-width: 52ch;
+  font-size: clamp(11px, 1.05cqw, 14px);
+  line-height: 1.45;
+  color: rgba(242, 242, 242, 0.78);
+}
+.about-stack {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 0.9cqw, 14px);
+  margin-top: clamp(4px, 0.5cqw, 8px);
+  border-top: 1px solid #282828;          /* divider line above the label */
+  padding-top: clamp(8px, 0.9cqw, 12px);
+}
+.stack-label {
+  font-size: clamp(9px, 0.86cqw, 12px);
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #a6a6a6;
+}
+.about-tools {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: clamp(8px, 0.9cqw, 14px);
+}
+.tool-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(5px, 0.6cqw, 9px);
+}
+.tool-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(28px, 3.2cqw, 44px);
+  height: clamp(28px, 3.2cqw, 44px);
+  background: #191818;
+  border: 1px solid #282828;
+  border-radius: 12px;
+}
+.tool-icon img {
+  width: clamp(15px, 1.7cqw, 24px);
+  height: clamp(15px, 1.7cqw, 24px);
+  object-fit: contain;
+  filter: brightness(0) invert(1);   /* map any brand color → pure white */
+}
+.tool-name {
+  font-size: clamp(8px, 0.8cqw, 11px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffffff;
+  white-space: nowrap;
+}
+.lang-stack {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 0.9cqw, 14px);   /* same gap as the app stack label → icons */
+  border-top: 1px solid #282828;   /* line above the language stack */
+  padding-top: clamp(8px, 0.9cqw, 12px);
+}
+.lang-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(6px, 0.7cqw, 10px);
+}
+.lang-btn {
+  background: #191818;
+  border: 1px solid #282828;
+  border-radius: 999px;
+  color: #ffffff;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(9px, 0.86cqw, 12px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: clamp(5px, 0.6cqw, 8px) clamp(12px, 1.3cqw, 18px);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.lang-btn:hover {
+  background: #282828;
+  color: #ffffff;
+}
+.about-stats {
+  display: flex;
+  gap: clamp(20px, 3.2cqw, 44px);
+  margin-top: clamp(6px, 0.7cqw, 10px);
+  padding-top: clamp(8px, 0.9cqw, 12px);
+  border-top: 1px solid #282828;
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stat-num {
+  font-size: clamp(16px, 1.9cqw, 26px);
+  font-weight: 700;
+  color: #f2f2f2;
+}
+.stat-label {
+  font-size: clamp(9px, 0.86cqw, 12px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(242, 242, 242, 0.45);
+}
+
+/* ============ ARCHIVE PAGE ============
+   Same dark rectangle — solid #151515, NO gradients */
+.archive-page {
+  width: min(1150px, 90%);
+  aspect-ratio: 1400 / 780;
+  border-radius: clamp(20px, 3.14cqw, 44px);
+  background: #151515;
+  box-shadow: 0 30px 80px rgba(25, 24, 24, 0.18);
+  padding: clamp(18px, 2.2cqw, 30px) clamp(44px, 6cqw, 88px) clamp(49px, 5.2cqw, 69px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.3cqw, 18px);
+  color: #f2f2f2;
+  overflow: hidden;
+}
+.archive-list {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 0.7cqw, 10px);
+  margin-top: auto;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #555555 transparent;
+  padding-right: 4px;
+}
+.archive-list::-webkit-scrollbar {
+  width: 8px;
+}
+.archive-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.archive-list::-webkit-scrollbar-thumb {
+  background: #555555;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+.archive-toast {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 0.9cqw, 14px);
+  background: #191818;
+  border: 1px solid #282828;
+  border-radius: 14px;
+  padding: clamp(7px, 0.8cqw, 12px) clamp(10px, 1.1cqw, 16px);
+  transition: border-color 0.15s ease;
+}
+.archive-toast:hover {
+  border-color: #555555;
+}
+.archive-pfp {
+  width: clamp(30px, 3.2cqw, 44px);
+  height: clamp(30px, 3.2cqw, 44px);
+  border-radius: 50%;
+  border: 1px solid #282828;
+  flex: none;
+  object-fit: cover;
+}
+.archive-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.archive-author {
+  font-size: clamp(10px, 1cqw, 14px);
+  font-weight: 700;
+  color: #ffffff;
+}
+.archive-skill {
+  font-size: clamp(8px, 0.8cqw, 11px);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #a6a6a6;
+}
+.archive-desc {
+  font-size: clamp(9px, 0.86cqw, 12px);
+  line-height: 1.35;
+  color: rgba(242, 242, 242, 0.6);
+  margin-top: 1px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.archive-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(30px, 3cqw, 42px);
+  height: clamp(30px, 3cqw, 42px);
+  border: 1px solid #282828;
+  border-radius: 50%;
+  color: #ffffff;
+  flex: none;
+  margin-left: auto;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.archive-arrow:hover {
+  background: #282828;
+  border-color: #555555;
+}
+
+/* ============ CONTACT PAGE ============
+   Same dark rectangle as about — solid #151515, NO gradients */
+.contact-page {
+  width: min(1150px, 90%);
+  aspect-ratio: 1400 / 780;
+  border-radius: clamp(20px, 3.14cqw, 44px);
+  background: #151515;
+  box-shadow: 0 30px 80px rgba(25, 24, 24, 0.18);
+  padding: clamp(18px, 2.2cqw, 30px) clamp(44px, 6cqw, 88px) clamp(49px, 5.2cqw, 69px);   /* same as about */
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.3cqw, 18px);
+  color: #f2f2f2;
+  overflow: hidden;
+}
+.contact-head {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: clamp(6px, 0.7cqw, 10px);
+  margin-top: clamp(0px, 0.6vw, 8px);   /* same as about-head */
+}
+.contact-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 0.7cqw, 10px);
+}
+.dm-x-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  margin-top: clamp(6px, 0.7cqw, 10px);   /* nudge the X logo down */
+  transition: opacity 0.15s ease;
+}
+.dm-x-btn img {
+  width: clamp(18px, 1.7cqw, 24px);
+  height: clamp(18px, 1.7cqw, 24px);
+}
+.dm-x-btn:hover {
+  opacity: 0.7;
+}
+.contact-page .about-title {
+  font-size: clamp(27px, 4.68cqw, 65px);   /* 10% smaller than the base title */
+}
+.contact-form {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.1cqw, 16px);
+}
+.contact-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(10px, 1.1cqw, 16px);
+}
+.contact-field {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(5px, 0.6cqw, 9px);
+}
+.contact-label {
+  font-size: clamp(9px, 0.86cqw, 12px);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #a6a6a6;
+}
+.contact-field input,
+.contact-field textarea {
+  background: #191818;
+  border: 1px solid #282828;
+  border-radius: 14px;
+  color: #f2f2f2;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(12px, 1.15cqw, 16px);
+  padding: clamp(10px, 1.1cqw, 16px) clamp(12px, 1.3cqw, 18px);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+.contact-field input::placeholder,
+.contact-field textarea::placeholder {
+  color: rgba(242, 242, 242, 0.35);
+}
+.contact-field input:focus,
+.contact-field textarea:focus {
+  border-color: #a6a6a6;
+}
+.contact-field textarea {
+  resize: none;
+  scrollbar-width: thin;                       /* Firefox: thin dark scrollbar */
+  scrollbar-color: #555555 transparent;
+}
+/* The wrapper owns the pill: border + radius + clip, so the stroke is
+   never cut off by the rounded corners */
+.contact-textarea-wrap {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #282828;
+  background: #191818;
+  padding-bottom: 16px;   /* the scrollbar track ends above the border's
+                             corner curve — the stroke stays continuous */
+  transition: border-color 0.15s ease;
+}
+.contact-textarea-wrap:focus-within {
+  border-color: #a6a6a6;
+}
+.contact-textarea-wrap textarea {
+  border: none;                                /* wrapper owns the border */
+  background: transparent;
+  border-radius: 0;                            /* wrapper owns the radius */
+  width: 100%;                                 /* stretch to the wrapper */
+  display: block;
+}
+/* WebKit/Blink: custom scrollbar inside the rounded rectangle */
+.contact-textarea-wrap textarea::-webkit-scrollbar {
+  width: 8px;
+}
+.contact-textarea-wrap textarea::-webkit-scrollbar-track {
+  background: transparent;
+}
+.contact-textarea-wrap textarea::-webkit-scrollbar-thumb {
+  background: #555555;                          /* lighter — visible on #191818 */
+  border: 2px solid transparent;                /* insets the pill inside the box */
+  background-clip: content-box;
+  border-radius: 999px;
+}
+.contact-textarea-wrap textarea::-webkit-scrollbar-thumb:hover {
+  background: #6a6a6a;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+/* the corner where the scrollbar meets the bottom edge must not paint
+   over the wrapper's border */
+.contact-textarea-wrap textarea::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.contact-send {
+  align-self: flex-start;
+  background: #191818;
+  border: 1px solid #282828;
+  border-radius: 999px;
+  color: #ffffff;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(10px, 0.93cqw, 13px);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: clamp(8px, 0.9cqw, 12px) clamp(18px, 2cqw, 28px);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.contact-send:hover {
+  background: #282828;
+}
+.contact-foot {
+  display: flex;
+  gap: clamp(14px, 2cqw, 28px);
+  flex-wrap: wrap;
+  border-top: 1px solid #282828;
+  padding-top: clamp(10px, 1.1cqw, 16px);
+}
+
+/* ============ PROGRESSIVE BLUR REVEAL ============
+   Only the CONTENT inside each card blurs in — a smooth top-to-bottom
+   wave. The rectangle itself never blurs on page switches. */
+@keyframes progressive-blur {
+  0% {
+    filter: blur(12px);
+    opacity: 0.25;
+  }
+  100% {
+    filter: blur(0);
+    opacity: 1;
+  }
+}
+
+/* the nav blurs in once on first load (it never remounts, so this only
+   plays on visit) */
+.page > .nav-bar {
+  animation: progressive-blur 1s cubic-bezier(0.22, 0.9, 0.3, 1) 0.2s both;
+}
+
+/* home: the card's layers cascade top-to-bottom (water → photo → text) */
+.card > * {
+  animation: progressive-blur 1.1s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+}
+.card > *:nth-child(1) { animation-delay: 0.02s; }
+.card > *:nth-child(2) { animation-delay: 0.1s; }
+.card > *:nth-child(3) { animation-delay: 0.18s; }
+.card > *:nth-child(4) { animation-delay: 0.26s; }
+.card > *:nth-child(5) { animation-delay: 0.34s; }
+
+/* about: each section cascades top to bottom */
+.about-page > * {
+  animation: progressive-blur 1.1s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+}
+.about-page > *:nth-child(1) { animation-delay: 0.02s; }
+.about-page > *:nth-child(2) { animation-delay: 0.1s; }
+.about-page > *:nth-child(3) { animation-delay: 0.18s; }
+.about-page > *:nth-child(4) { animation-delay: 0.26s; }
+.about-page > *:nth-child(5) { animation-delay: 0.34s; }
+.about-page > *:nth-child(6) { animation-delay: 0.42s; }
+
+/* contact: same top-to-bottom cascade */
+.contact-page > * {
+  animation: progressive-blur 1.1s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+}
+.contact-page > *:nth-child(1) { animation-delay: 0.02s; }
+.contact-page > *:nth-child(2) { animation-delay: 0.1s; }
+.contact-page > *:nth-child(3) { animation-delay: 0.18s; }
+
+/* archive: same top-to-bottom cascade */
+.archive-page > * {
+  animation: progressive-blur 1.1s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+}
+.archive-page > *:nth-child(1) { animation-delay: 0.02s; }
+.archive-page > *:nth-child(2) { animation-delay: 0.1s; }
+.archive-page > *:nth-child(3) { animation-delay: 0.18s; }
+
+/* home stays mounted but hidden when another page is active — it blurs
+   out smoothly instead of vanishing */
+.home-slot {
+  display: contents;
+}
+.home-slot.is-hidden .card {
+  filter: blur(14px);
+  opacity: 0;
+  pointer-events: none;
+  transition: filter 0.5s ease, opacity 0.5s ease;
+}
+.home-slot:not(.is-hidden) .card {
+  filter: blur(0);
+  opacity: 1;
+  transition: filter 0.5s ease, opacity 0.5s ease;
+}
+
+/* the day-cycle slider blurs out when leaving home, blurs back in on
+   return — it never just disappears */
+.day-slider {
+  transition: filter 0.5s ease, opacity 0.5s ease;
+}
+.day-slider.is-blurred {
+  filter: blur(10px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* iOS Safari used to snap the blur-out because the style re-render landed
+   in the same commit as the class change — that race is fixed in Water.jsx
+   (memoized pill position), so mobile now blurs exactly like desktop:
+   blur(10px) + opacity 0, no movement. */
+@media (max-width: 768px) {
+  .day-slider {
+    /* left padding matches the LIVE button's vertical padding (4px) */
+    padding: 4px 9px 4px 4px;
+    gap: 6px;
+    transition: opacity 0.5s ease, filter 0.5s ease;
+  }
+  .day-slider .day-live {
+    font-size: 10px;
+    padding: 4px 11px;
+  }
+  .day-slider input[type='range'] {
+    width: 128px;   /* smaller track on mobile */
+  }
+  .day-slider input[type='range']::-webkit-slider-thumb,
+  .day-slider input[type='range']::-moz-range-thumb {
+    width: 10px;
+    height: 10px;
+  }
+  .day-slider .day-label {
+    width: 12px;
+    height: 12px;
+  }
+  .day-slider.is-blurred {
+    transform: none;   /* no lift — pure blur + fade, same as desktop */
+  }
+}
+
+/* when another page is active, it overlays the home card's slot instead
+   of stacking below it — the layout never shifts, the nav stays put */
+@media (min-width: 769px) {
+  .about-page,
+  .contact-page,
+  .archive-page,
+  .components-page {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page > .nav-bar,
+  .card > *,
+  .about-page > *,
+  .contact-page > *,
+  .archive-page > *,
+  .home-slot .card,
+  .day-slider {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ============ BOTTOM NAV BAR (selection indicator slides over icons) ============ */
+.nav-bar {
+  position: relative;
+  margin-top: 22px;
+  width: min(510px, 90%);   /* scaled with the card (620 × 1150/1400) */
+  height: 76px;
+  border-radius: 26px;   /* outer rectangle: 26px */
+  background: #151515;
+  /* no border — the glint must cover the full height edge to edge, and
+     overflow:hidden clips at the padding box, so any border would show
+     as a dark ring around the glint */
+  box-shadow: 0 14px 17.6px rgba(0, 0, 0, 0.14);
+  overflow: hidden;
+}
+.nav-items {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 6px;   /* matches the glint's 6px inset — columns align 1:1 */
+}
+.nav-item {
+  flex: 1;
+  position: relative;   /* glint anchors to the item itself */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.65);
+  cursor: pointer;
+  padding: 6px 0;
+  transition: color 0.2s ease;
+  z-index: 2;
+}
+.nav-item:hover {
+  color: #ffffff;
+}
+.nav-item-label {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+  transition: color 0.2s ease;
+}
+.nav-item:hover .nav-item-label {
+  color: rgba(255, 255, 255, 0.85);
+}
+/* the glossy indicator — a SINGLE element that slides over the active
+   item; position is measured from real layout, transition animates it */
+.nav-glint {
+  position: absolute;
+  top: 8px;              /* spaced from the bar's top edge — matches the
+                            left side's visual gap (3px inset + 6px padding) */
+  bottom: 8px;           /* same at the bottom */
+  border-radius: 20px;   /* the button: 20px */
+  /* Figma 1:5 — radial sheen, 85% opacity, ellipse anchored bottom-right */
+  background:
+    radial-gradient(ellipse 150% 260% at 63% 100%,
+      rgba(126, 126, 126, 0.85) 0%,
+      rgba(164, 164, 164, 0.85) 50%,
+      rgba(201, 201, 201, 0.85) 100%);
+  box-shadow: inset 0 0 8.1px 5px rgba(255, 255, 255, 0.25);
+  z-index: 1;
+  pointer-events: none;
+  transition: left 0.15s cubic-bezier(0.25, 0.8, 0.3, 1), width 0.15s cubic-bezier(0.25, 0.8, 0.3, 1);
+}
+.nav-item.is-active .nav-glint {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* ============ ABOUT PAGE — MOBILE ============ */
+@media (max-width: 768px) {
+  .about-page {
+    width: 100%;
+    aspect-ratio: auto;
+    height: auto;
+    border-radius: 24px;
+    padding: 20px 18px 22px;
+    gap: 12px;
+  }
+  .about-head {
+    margin-top: 0;
+  }
+  .about-title {
+    font-size: 24px;
+  }
+  .about-bio {
+    font-size: 12px;
+    margin: 0;
+  }
+  .about-stack {
+    gap: 10px;
+  }
+  .about-stack h3,
+  .lang-stack h3 {
+    font-size: 12px;
+  }
+  .about-tools {
+    grid-template-columns: repeat(4, 1fr);   /* 7 tool tiles wrap 4+3 */
+    gap: 6px;
+  }
+  .tool-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .lang-buttons {
+    gap: 5px;
+  }
+  .lang-btn {
+    font-size: 9px;
+    padding: 4px 10px;
+  }
+  .lang-stack {
+    gap: 10px;   /* matches the app stack's mobile gap */
+  }
+  .about-stats {
+    display: none;   /* stats row was removed from content; keep hidden on mobile too */
+  }
+}
+
+/* ============ ARCHIVE PAGE — MOBILE ============ */
+@media (max-width: 768px) {
+  .archive-page {
+    width: 100%;
+    aspect-ratio: auto;
+    border-radius: 24px;
+    padding: 20px 18px 22px;   /* identical to about/contact — predictable switching */
+    gap: 12px;
+  }
+  .archive-head {
+    margin-top: 0;
+  }
+  .archive-list {
+    margin-top: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: visible;             /* no scrollbar — toasts are compact enough to fit */
+    max-height: none;
+    gap: 4px;
+  }
+  .archive-toast {
+    padding: 4px 10px;
+    gap: 8px;
+    border-radius: 12px;
+  }
+  .archive-pfp {
+    width: 26px;
+    height: 26px;
+  }
+  .archive-author {
+    font-size: 12px;
+  }
+  .archive-skill {
+    font-size: 8px;
+  }
+  .archive-desc {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 9px;
+    line-height: 1.3;
+    margin-top: 0;
+  }
+}
+
+/* ============ CONTACT PAGE — MOBILE ============ */
+@media (max-width: 768px) {
+  .contact-page {
+    width: 100%;
+    aspect-ratio: auto;
+    height: auto;
+    border-radius: 24px;
+    padding: 20px 18px 22px;
+    gap: 12px;
+  }
+  .contact-head {
+    margin-top: 0;
+    flex-direction: column;   /* X logo drops below the title */
+    align-items: flex-start;
+  }
+  .dm-x-btn {
+    margin-top: 0;
+  }
+  .contact-row {
+    grid-template-columns: 1fr;   /* name + email stack */
+    gap: 12px;
+  }
+  .contact-form {
+    gap: 12px;
+  }
+}
+
+/* ============ HOME SLOT — MOBILE ============
+   On mobile the pages flow normally (no overlay), so the hidden home
+   card must collapse — otherwise it leaves a big empty gap above the
+   page. The slider survives: it's portal'd to <body>. */
+@media (max-width: 768px) {
+  .home-slot.is-hidden .card {
+    display: none;
+  }
+}
+
+/* ============ UNIFIED RECTANGLE — MOBILE ============
+   All four pages share the SAME rectangle on mobile, just like desktop:
+   fixed height, content top-aligned, negative space below. The
+   components page is EXCLUDED — it has three cards with normal-size
+   components, so it grows with its content (min-height floor). */
+@media (max-width: 768px) {
+  .card,
+  .about-page,
+  .archive-page,
+  .contact-page {
+    /* hard unified height: the card is FIXED, same value for all four pages.
+       svh = height with the browser chrome VISIBLE (real phone), so the
+       card + nav always fit without scrolling. Content never grows the card. */
+    height: min(680px, calc(100svh - 192px));
+    overflow: hidden;
+  }
+  .components-page {
+    height: min(680px, calc(100svh - 192px));   /* unified with about/archive/contact */
+    overflow: hidden;
+  }
+  /* the grid must NOT scroll or mask — a mask would fade the expanded
+     card during the morph (the "doesn't fully morph" bug) and a
+     scrollbar would show always. Cards are sized to fit. */
+}
+
+/* ============ NAV BAR — MOBILE ============ */
+@media (max-width: 768px) {
+  .nav-bar {
+    width: 100%;
+    height: 64px;
+    margin-top: 16px;
+  }
+  .nav-item {
+    gap: 3px;
+    padding: 4px 0;
+  }
+  .nav-item svg {
+    width: 20px;
+    height: 20px;
+  }
+  .nav-item-label {
+    font-size: 8px;
+  }
+  .nav-glint {
+    top: 6px;
+    bottom: 6px;
+    border-radius: 18px;
+  }
+}
+
+/* ============ COMPONENTS PAGE ============
+   Same dark rectangle as about/archive/contact — solid #151515, NO gradients.
+   Each component lives in a smaller rectangle card. */
+.components-page {
+  --page-radius: clamp(20px, 3.14cqw, 44px);   /* shared with the expanded card */
+  width: min(1150px, 90%);
+  aspect-ratio: 1400 / 780;
+  border-radius: var(--page-radius);
+  background: #151515;
+  box-shadow: 0 30px 80px rgba(25, 24, 24, 0.18);
+  padding: clamp(18px, 2.2cqw, 30px) clamp(44px, 6cqw, 88px) clamp(49px, 5.2cqw, 69px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.3cqw, 18px);
+  color: #f2f2f2;
+  overflow: hidden;
+  /* NOTE: no position here — the desktop overlay rule (min-width:641px)
+     sets position:absolute, and this base rule comes later in the file,
+     so a position here would override the overlay and break the layout.
+     Mobile gets position:relative in its own media block. */
+}
+
+.components-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(14px, 1.6cqw, 22px);
+  flex: 1 1 auto;
+  min-height: 0;
+  /* align-content: start — when a card goes absolute for the morph, the
+     default stretch would pull the sibling's row to fill the vacated
+     space (water card 158px → 332px), then animate it back on close —
+     the "button goes down a bit" shift. Content-sized rows = the
+     sibling never moves. */
+  align-content: start;
+  /* NOT position:relative — the page is the morphing card's containing
+     block, so the absolute card's top/left resolve against the page */
+}
+
+/* EXPLICIT grid placement: when a card goes position:absolute for the
+   morph it vacates its slot, and grid auto-placement would slide the
+   sibling into the empty space (pen card jumps into the water card's
+   column/row and ends up UNDERNEATH the z-20 card — the "disappears
+   then suddenly appears" bug). Fixed slots = the sibling never moves. */
+.components-grid .component-card:nth-child(1) {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.components-grid .component-card:nth-child(2) {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.components-grid .component-card:nth-child(3) {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.component-card {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.1cqw, 16px);
+  background: #f5f5f0;   /* off-white — the component stage */
+  border: 1px solid #282828;
+  border-radius: 20px;
+  padding: clamp(14px, 1.6cqw, 22px);
+  min-height: 0;
+  overflow: hidden;
+  /* box-property morph: top/left/width/height transition to the full
+     page rect — NO transform, so the border stays a real 1px and the
+     corners stay real 20px at every frame */
+  transition: top 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    left 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* component cards: transparent white gradient at the top so the title,
+   toggle, and component previews read clearly against the busy content —
+   applied to ALL cards (water, pen, work with me). Covers the head AND
+   the top of the preview design below it, so the preview content never
+   clashes with the head text. */
+.components-grid .component-card {
+  background:
+    linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.92) 50%, rgba(255, 255, 255, 0) 100%),
+    #f5f5f0;
+}
+
+/* the expanded card is a plain stage — no gradient (same specificity,
+   later in the file wins) */
+.components-grid .component-card.is-expanded {
+  background: #f5f5f0;
+}
+
+.component-card.is-expanded {
+  /* the class (React-committed in a separate render) maps the absolute
+     card onto the full page box — the page is the containing block, so
+     100% × 100% IS the rectangle. Class-driven changes transition
+     reliably (the pin inline values are the transition's from-state). */
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 20;
+  /* match the page's exact corner radius (via the shared variable) so the
+     stroke follows the rectangle's corners — a fixed radius mismatches
+     the page's clamp() radius and gets clipped by overflow:hidden */
+  border-radius: var(--page-radius, 20px);
+}
+
+/* Inside the expanded card the components render at a NORMAL size —
+   not stretched to fill the whole rectangle. The preview shares these
+   exact rules so the swap at the land step is invisible. */
+.component-card.is-expanded .wb-column,
+.component-preview .wb-column {
+  gap: 10px;   /* tighter — toggle and button sit closer together */
+}
+
+.component-card.is-expanded .wb-water-button,
+.component-preview .wb-water-button {
+  width: min(340px, 85%);
+}
+
+.component-card.is-expanded .wb-pay-label,
+.component-card.is-expanded .wb-processing-label,
+.component-card.is-expanded .wb-result-label,
+.component-card.is-expanded .wb-retry-label,
+.component-card.is-expanded .wb-home-label,
+.component-preview .wb-pay-label {
+  font-size: 24px;
+}
+
+.component-card.is-expanded .wb-toggle-option,
+.component-preview .wb-toggle-option {
+  padding: 6px 18px;
+  font-size: 13px;
+}
+
+.component-card.is-expanded .ps-slider-wrap,
+.component-preview .ps-slider-wrap {
+  /* fluid — no scale needed; the percentage geometry fills the card */
+}
+
+.component-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  /* the head always paints ABOVE the preview content — on cramped
+     mobile cards the toggle overflows its box and would cover the
+     title; the title must stay on top (toggle sits behind the text) */
+  position: relative;
+  z-index: 2;
+}
+
+.component-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.component-name {
+  font-size: clamp(12px, 1.2cqw, 16px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #151515;   /* dark text on the off-white card */
+}
+
+.component-tag {
+  font-size: clamp(8px, 0.8cqw, 11px);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #6b6b64;
+  white-space: nowrap;
+}
+
+.component-eye {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid #282828;
+  background: #ffffff;
+  color: #151515;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+  flex: none;
+}
+
+.component-eye:hover {
+  transform: scale(1.08);
+  background: #e9e9e4;
+}
+
+.component-eye:active {
+  transform: scale(0.94);
+}
+
+/* the preview shows the ORIGINAL component at 55% scale — exact
+   proportions, just smaller (desktop AND mobile). The morph grows the
+   card AND scales the content to 100% in sync (same 0.45s easing); the
+   real component mounts at scale 1, so the swap is invisible. */
+.component-card > .component-preview {
+  transform: scale(0.55);
+  transform-origin: center;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.component-card.is-expanded > .component-preview {
+  transform: scale(1);
+}
+
+/* pen slider: slide text clears the head row (same alignment as the
+   water button's content) — applied to BOTH preview and expanded so
+   the morph swap stays exact */
+.component-card .ps-slider-wrap,
+.component-card.is-expanded .ps-slider-wrap {
+  margin-top: 22px;
+}
+
+/* the slide-text wrap's -14px bottom margin eats the gap — neutralize
+   it inside the pen card so the text and track have real space */
+.component-card .ps-slide-text-wrap,
+.component-card.is-expanded .ps-slide-text-wrap {
+  margin-bottom: 0;
+}
+
+/* pen card preview (DESKTOP): mirror the water button — the PREVIEW
+   scales (0.45, center origin) so the content grows around the card's
+   center during the morph. Bottom-anchored scaling made the slider dip
+   with the card's moving bottom edge ("goes down then comes up");
+   center anchoring moves with the card's center — smooth, no dip. */
+@media (min-width: 769px) {
+  .components-grid .component-card:nth-child(2) > .component-preview {
+    transform: scale(0.45);
+    transform-origin: center;
+    justify-content: center;
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .components-grid .component-card:nth-child(2).is-expanded > .component-preview {
+    transform: scale(1);
+  }
+  .components-grid .component-card:nth-child(2) .ps-slider-wrap {
+    transform: none;   /* the preview handles the scale now */
+    margin-top: 0;
+  }
+  .components-grid .component-card:nth-child(2).is-expanded .ps-slider-wrap {
+    margin-top: 22px;
+  }
+}
+
+/* Static preview shown while the card is small — the real component
+   only mounts (starts working) after the morph to full size. */
+.component-preview {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 1.1cqw, 16px);
+}
+
+/* the previews reuse the REAL components' scoped classes (same sizing,
+   same look) so the swap at the land step is invisible — no preview-*
+   styles */
+
+/* STATIC FRAME: the preview must not run any animation (shimmer sweep,
+   chevron drift, gradient sway all consume resources while idle). The
+   real component only mounts after the morph, and its animations start
+   then. Freezing via reduced-motion semantics — the exact rules the
+   browser already uses for animation suppression. */
+.component-preview .ps-track::before,
+.component-preview .ps-track-chevrons,
+.component-preview .ps-slide-text svg animate {
+  animation: none !important;
+}
+
+.component-preview .ps-slide-text-wrap {
+  transition: none !important;
+}
+
+/* ============ WATER BUTTON (scoped wb-) ============ */
+.wb-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.wb-home-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.wb-home-view-icon {
+  margin-bottom: 4px;
+}
+
+.wb-home-title {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 28px;
+  font-weight: 600;
+  color: #f2f2f2;
+  letter-spacing: -0.5px;
+}
+
+.wb-home-sub {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 15px;
+  color: #a6a6a6;
+}
+
+.wb-home-back {
+  margin-top: 10px;
+  border: none;
+  background: #f2f2f2;
+  color: #151515;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 24px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease;
+}
+
+.wb-home-back:hover {
+  transform: translateY(-1px);
+}
+
+.wb-home-back:active {
+  transform: translateY(1px);
+}
+
+.wb-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  width: 100%;   /* fill the stage so the button's width:100% resolves */
+}
+
+.wb-toggle {
+  position: relative;
+  display: flex;
+  background: #e6e6e0;
+  border-radius: 999px;
+  padding: 4px;
+  gap: 2px;
+}
+
+.wb-toggle-option {
+  flex: 1 1 0;
+  width: calc(50% - 1px);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  position: relative;
+  z-index: 1;
+  border: none;
+  background: none;
+  padding: 8px 22px;
+  border-radius: 999px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: #6b6b64;
+  cursor: pointer;
+  transition: color 200ms ease;
+}
+
+.wb-toggle-option.active {
+  color: #ffffff;
+}
+
+.wb-toggle-option:disabled {
+  cursor: default;
+}
+
+.wb-toggle-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 5px);
+  background: #181818;
+  border-radius: 999px;
+  transition: left 250ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.wb-toggle-thumb.success {
+  left: 4px;
+}
+
+.wb-toggle-thumb.failure {
+  left: calc(50% + 1px);
+}
+
+.wb-water-button {
+  width: min(516px, 100%);
+  aspect-ratio: 516 / 106.9;
+  height: auto;
+  position: relative;
+  z-index: 0;
+  border-radius: 35px;
+  overflow: hidden;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+  appearance: none;
+  border: none;
+  padding: 0;
+  background-color: transparent;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+
+.wb-pay-label,
+.wb-processing-label,
+.wb-result-label,
+.wb-retry-label,
+.wb-home-label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-weight: 600;
+  font-size: 33px;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.wb-pay-label {
+  color: #ffffff;
+  text-shadow: 0 4px 1.65px rgba(0, 0, 0, 0.13);
+  transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1), filter 250ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-water-button.processing .wb-pay-label,
+.wb-water-button.success .wb-pay-label,
+.wb-water-button.failed .wb-pay-label {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translate(-50%, calc(-50% - 14px));
+}
+
+.wb-processing-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #ffffff;
+  opacity: 0;
+  filter: blur(6px);
+  transform: translate(-50%, calc(-50% + 10px));
+  transition: opacity 400ms cubic-bezier(0.22, 1, 0.36, 1), filter 400ms cubic-bezier(0.22, 1, 0.36, 1), transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-water-button.processing .wb-processing-label {
+  opacity: 1;
+  filter: blur(0);
+  transform: translate(-50%, -50%);
+}
+
+.wb-spinner {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #ffffff;
+  animation: wb-spin 0.8s linear infinite;
+}
+
+@keyframes wb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wb-shimmer-text {
+  background: linear-gradient(100deg, #cfcfc9 25%, #9a9a94 40%, #cfcfc9 55%, #cfcfc9 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: wb-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes wb-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.wb-result-label {
+  opacity: 0;
+  filter: blur(6px);
+  transform: translate(-50%, calc(-50% + 10px));
+  transition: opacity 400ms cubic-bezier(0.22, 1, 0.36, 1), filter 400ms cubic-bezier(0.22, 1, 0.36, 1), transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-water-button.success .wb-complete-label,
+.wb-water-button.failed .wb-failed-label {
+  opacity: 1;
+  filter: blur(0);
+  transform: translate(-50%, -50%);
+}
+
+.wb-water-button.failed .wb-failed-label {
+  animation: wb-shiver 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) 0.15s both;
+}
+
+@keyframes wb-shiver {
+  0%, 100% { transform: translate(-50%, -50%) translateX(0); }
+  15% { transform: translate(-50%, -50%) translateX(-12px); }
+  30% { transform: translate(-50%, -50%) translateX(9px); }
+  45% { transform: translate(-50%, -50%) translateX(-7px); }
+  60% { transform: translate(-50%, -50%) translateX(5px); }
+  75% { transform: translate(-50%, -50%) translateX(-3px); }
+  90% { transform: translate(-50%, -50%) translateX(2px); }
+}
+
+.wb-water-button.idle .wb-result-label {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translate(-50%, calc(-50% - 14px));
+  transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1), filter 250ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-complete-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #4ade80;
+}
+
+.wb-failed-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #f87171;
+}
+
+.wb-retry-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #ffffff;
+  opacity: 0;
+  filter: blur(6px);
+  transform: translate(-50%, calc(-50% + 10px));
+  transition: opacity 400ms cubic-bezier(0.22, 1, 0.36, 1), filter 400ms cubic-bezier(0.22, 1, 0.36, 1), transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-water-button.retry .wb-retry-label {
+  opacity: 1;
+  filter: blur(0);
+  transform: translate(-50%, -50%);
+}
+
+.wb-water-button.retry .wb-failed-label {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translate(-50%, calc(-50% - 14px));
+  transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1), filter 250ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-retry-icon {
+  flex-shrink: 0;
+  transform: scale(0.85);
+  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-water-button.retry .wb-retry-icon {
+  transform: scale(1);
+}
+
+.wb-home-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #ffffff;
+  opacity: 0;
+  filter: blur(6px);
+  transform: translate(-50%, calc(-50% + 10px));
+  transition: opacity 400ms cubic-bezier(0.22, 1, 0.36, 1), filter 400ms cubic-bezier(0.22, 1, 0.36, 1), transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-water-button.home .wb-home-label {
+  opacity: 1;
+  filter: blur(0);
+  transform: translate(-50%, -50%);
+}
+
+.wb-water-button.home .wb-complete-label {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translate(-50%, calc(-50% - 14px));
+  transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1), filter 250ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-home-icon {
+  flex-shrink: 0;
+  transform: scale(0.85);
+  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-water-button.home .wb-home-icon {
+  transform: scale(1);
+}
+
+.wb-tick {
+  flex-shrink: 0;
+  transform: scale(0.85);
+  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-water-button.success .wb-tick,
+.wb-water-button.failed .wb-tick {
+  transform: scale(1);
+}
+
+.wb-water-button.success .wb-processing-label,
+.wb-water-button.failed .wb-processing-label {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translate(-50%, calc(-50% - 14px));
+  transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1), filter 250ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-spinner,
+  .wb-shimmer-text,
+  .wb-water-button.failed .wb-failed-label {
+    animation: none !important;
+  }
+}
+
+/* ============ PEN SLIDER (scoped ps-) ============ */
+.ps-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Fluid: the shell/track/handle are percentage-based, so the slider
+   fills its container at ANY width — no fixed scale transforms. */
+
+.ps-slider-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;   /* slide-to-track spacing reduced 60% (was 40px) — the
+                  text sits closer to the slider, in both preview and
+                  expanded */
+  width: 100%;
+}
+
+.ps-slide-text-wrap {
+  position: relative;
+  width: 54.4%;
+  max-width: 377.6px;
+  pointer-events: none;
+  margin-bottom: -14px;
+  transition: opacity 0.15s ease-out;
+}
+
+.ps-slider-wrap.smooth .ps-slide-text-wrap {
+  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ps-slide-text {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ps-shell {
+  position: relative;
+  width: 100%;
+  max-width: 693.849px;
+  height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ps-track {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 693.849 / 156;
+  height: auto;
+  border-radius: 999px;
+  background: linear-gradient(200deg, #e7e7e7 4%, #0066ff 111%);
+  background-size: calc(100% + var(--value, 0) * 1%);
+  background-position: calc(var(--value, 0) * 1%) 50%;
+  transition: background-size 0.15s ease-out, background-position 0.15s ease-out;
+  border: 1px solid #b1d0ff;
+  box-shadow: 0 14px 16.6px rgba(0, 0, 0, 0.11);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+  overflow: hidden;
+}
+
+.ps-track:focus-visible {
+  box-shadow: 0 14px 16.6px rgba(0, 0, 0, 0.11), 0 0 0 3px rgba(16, 106, 242, 0.55);
+}
+
+.ps-track.smooth {
+  transition: background-size 0.9s cubic-bezier(0.22, 1, 0.36, 1), background-position 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ps-track::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(200deg, #e7e7e7 4%, #0066ff 111%);
+  background-size: calc(100% + var(--value, 0) * 1%);
+  background-position: calc(var(--value, 0) * 1%) 50%;
+  transition: background-size 0.15s ease-out, background-position 0.15s ease-out;
+  animation: ps-gradient-sway 4.5s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+.ps-track.smooth::before {
+  transition: background-size 0.9s cubic-bezier(0.22, 1, 0.36, 1), background-position 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes ps-gradient-sway {
+  from {
+    transform: translateX(-3%);
+  }
+  to {
+    transform: translateX(3%);
+  }
+}
+
+.ps-chevron-fade {
+  position: absolute;
+  left: 36%;
+  top: 19.81%;
+  width: 25.99%;
+  height: 60.38%;
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 0.15s ease-out;
+}
+
+.ps-track.smooth .ps-chevron-fade {
+  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ps-track-chevrons {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: ps-chevron-flow 2.2s ease-in-out infinite;
+}
+
+@keyframes ps-chevron-flow {
+  0% {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  75% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+.ps-handle {
+  position: absolute;
+  top: 50%;
+  width: 30.95%;   /* 214.75 / 693.849 — fluid with the track */
+  aspect-ratio: 214.75 / 130;
+  height: auto;
+  border-radius: 999px;
+  background: linear-gradient(184deg, #ffffff 4.7%, #b9d5ff 151%);
+  border: 2px solid #cce0ff;
+  box-shadow: 0 4px 2px rgba(0, 0, 0, 0.09);
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+  will-change: left;
+  z-index: 2;
+}
+
+.ps-handle:active {
+  cursor: grabbing;
+}
+
+.ps-handle.smooth {
+  transition: left 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ps-handle .ps-pen-icon {
+  display: block;
+  pointer-events: none;
+  width: 61%;
+  height: auto;
+}
+
+.ps-track,
+.ps-handle {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ============ COMPONENTS PAGE — MOBILE ============ */
+@media (max-width: 768px) {
+  .components-page {
+    --page-radius: 24px;   /* mobile radius — shared with the expanded card */
+    width: 100%;
+    aspect-ratio: auto;
+    border-radius: 24px;
+    padding: 20px 18px 22px;   /* identical to about/archive/contact */
+    gap: 12px;
+    position: relative;   /* containing block for the morphing card (mobile only) */
+  }
+  .components-head {
+    margin-top: 0;
+  }
+  /* components page is the densest — reclaim vertical space so the
+     cards can show their previews */
+  .components-page .about-title {
+    font-size: 18px;
+  }
+  .components-page .about-bio {
+    font-size: 10px;
+    line-height: 1.25;
+  }
+  .components-page .about-head {
+    gap: 3px;
+  }
+  .components-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  /* mobile: explicit rows so the sibling never slides up into the
+     morphing card's vacated row */
+  .components-grid .component-card:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .components-grid .component-card:nth-child(2) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .components-grid .component-card:nth-child(3) {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .component-card {
+    padding: 12px 14px 16px;   /* breathing room at the bottom */
+    gap: 8px;
+    border-radius: 16px;
+  }
+  /* ALL THREE cards unified at the same height — sized to FIT the
+     unified 517px page with no scrolling */
+  .components-grid .component-card {
+    min-height: 110px;
+  }
+  /* EXACTNESS: the preview and the expanded card render the SAME NORMAL
+     sizes — fixed widths that fit both the small card (305px content)
+     and the expanded card (333px content). The morph grows the card
+     around the component; the component NEVER changes size. */
+  .component-card .wb-water-button,
+  .component-card.is-expanded .wb-water-button {
+    width: 300px;
+  }
+  .component-card .wb-column,
+  .component-card.is-expanded .wb-column {
+    gap: 14px;
+  }
+  .component-card .wb-toggle,
+  .component-card.is-expanded .wb-toggle {
+    padding: 4px;
+  }
+  .component-card .wb-toggle-option,
+  .component-card.is-expanded .wb-toggle-option {
+    font-size: 12px;
+    padding: 6px 16px;
+  }
+  .component-card .wb-pay-label,
+  .component-card .wb-processing-label,
+  .component-card .wb-result-label,
+  .component-card .wb-retry-label,
+  .component-card .wb-home-label,
+  .component-card.is-expanded .wb-pay-label,
+  .component-card.is-expanded .wb-processing-label,
+  .component-card.is-expanded .wb-result-label,
+  .component-card.is-expanded .wb-retry-label,
+  .component-card.is-expanded .wb-home-label {
+    font-size: 20px;
+  }
+  /* pen slider: same width in preview AND expanded — no scale */
+  .component-card .ps-slider-wrap,
+  .component-card.is-expanded .ps-slider-wrap {
+    max-width: 303px;
+    transform: none;
+  }
+  /* work with me: normal size; STATIC in the preview (no hover, no
+     click — it only works after the morph) */
+  .component-card .wwm-button,
+  .component-card.is-expanded .wwm-button {
+    transform: none;
+  }
+  .component-preview .wwm-button {
+    pointer-events: none;   /* static preview — no hover, no click */
+  }
+  .component-card.is-expanded {
+    border-radius: var(--page-radius, 24px);   /* match the page's 24px mobile radius */
+  }
+  .component-name {
+    font-size: 12px;
+  }
+  .component-tag {
+    font-size: 8px;
+  }
+  .component-eye {
+    width: 26px;
+    height: 26px;
+  }
+  .wb-column {
+    gap: 14px;
+  }
+  .wb-toggle-option {
+    padding: 6px 16px;
+    font-size: 12px;
+  }
+  .wb-pay-label,
+  .wb-processing-label,
+  .wb-result-label,
+  .wb-retry-label,
+  .wb-home-label {
+    font-size: 20px;
+  }
+  .wb-spinner {
+    width: 22px;
+    height: 22px;
+  }
+  .wb-water-button {
+    border-radius: 24px;
+  }
+  .ps-slide-text-wrap {
+    margin-bottom: -8px;
+  }
+}
