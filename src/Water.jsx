@@ -590,13 +590,8 @@ export default function Water({ hidden = false }) {
   const pillRef = useRef(null)
   useEffect(() => {
     const place = () => {
-      const wrap = wrapRef.current
-      if (!wrap) return
-      const r = wrap.getBoundingClientRect()
-      // when the home card is display:none (mobile, another page active),
-      // the rect is all zeros — keep the last known position instead of
-      // jumping the pill to the top-left corner
-      if (r.width === 0 || r.height === 0) return
+      const card = document.querySelector('.card')
+      if (!card || card.offsetWidth === 0) return
       // align the pill with the card's right edge on mobile (flush, like nav);
       // desktop keeps the +10 breathing offset the user approved
       const mobile = window.matchMedia('(max-width: 1400px)').matches
@@ -606,9 +601,25 @@ export default function Water({ hidden = false }) {
       // depend on the window height (11px short windows, 35px tall ones)
       const gap = mobile ? 12 : 16
       const minTop = mobile ? 12 : 28
-      const pillH = pillRef.current?.getBoundingClientRect().height || (mobile ? 28 : 37)
-      // clamp so the pill never goes off-screen above the viewport
-      const next = { top: Math.max(minTop, r.top - pillH - gap), right: document.documentElement.clientWidth - r.right + rightPad }
+      const pillH = pillRef.current?.offsetHeight || (mobile ? 28 : 37)
+      // ZOOM-SAFE placement: the pill is absolutely positioned (portaled
+      // to body → initial containing block = document origin), so it
+      // zooms WITH the content — fixed elements stay at the layout
+      // viewport and drift apart on pinch-zoom. All measurements are
+      // offset* (layout px on EVERY platform, zoom-stable) — no
+      // getBoundingClientRect, no visualViewport scale math.
+      let top = 0
+      let left = 0
+      let node = card
+      while (node) {
+        top += node.offsetTop
+        left += node.offsetLeft
+        node = node.offsetParent
+      }
+      const next = {
+        top: Math.max(minTop, top - pillH - gap),
+        right: document.documentElement.clientWidth - (left + card.offsetWidth) + rightPad,
+      }
       // only touch React state when the position actually changed — otherwise
       // the style re-render lands in the same commit as the is-blurred class
       // change and iOS Safari skips the transition (no blur-out)
@@ -620,20 +631,24 @@ export default function Water({ hidden = false }) {
     }
     place()
     const ro = new ResizeObserver(place)
-    ro.observe(wrapRef.current)
-    window.addEventListener('scroll', place, true)
+    const card = document.querySelector('.card')
+    if (card) ro.observe(card)
     window.addEventListener('resize', place)
     // re-place once layout/fonts settle — the first run can see a stale rect
     const t = setTimeout(place, 500)
     window.addEventListener('load', place)
-    return () => { ro.disconnect(); clearTimeout(t); window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); window.removeEventListener('load', place) }
+    return () => {
+      ro.disconnect(); clearTimeout(t)
+      window.removeEventListener('resize', place)
+      window.removeEventListener('load', place)
+    }
   }, [])
 
   const sliderEl = (
     <div
       ref={pillRef}
       className={`day-slider${hidden ? ' is-blurred' : ''}`}
-      style={pillPos ? { position: 'fixed', top: pillPos.top, right: pillPos.right } : { position: 'fixed', top: -100, right: 10, opacity: 0 }}
+      style={pillPos ? { position: 'absolute', top: pillPos.top, right: pillPos.right } : { position: 'absolute', top: -100, right: 10, opacity: 0 }}
     >
       <button
         className="day-live"

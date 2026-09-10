@@ -82,17 +82,24 @@ export function SpotifyProvider({ children }) {
     const timers = []
     const place = () => {
       const pill = document.querySelector('.day-slider')
-      if (!pill) return
-      const r = pill.getBoundingClientRect()
-      // the pill can be off-screen (blurred out on other pages) — keep
-      // the last good position instead of jumping to -100
-      if (r.width === 0 && r.height === 0) return
+      if (!pill || pill.offsetWidth === 0) return
       // vertically CENTER the button on the pill (the button is 34px,
       // the pill is shorter — top-aligning made it sit low)
       const btnH = 34
+      // ZOOM-SAFE: absolute (document origin) so it zooms with content;
+      // offset* properties are layout px on EVERY platform (zoom-stable)
+      // — no getBoundingClientRect, no visualViewport scale math.
+      let top = 0
+      let left = 0
+      let node = pill
+      while (node) {
+        top += node.offsetTop
+        left += node.offsetLeft
+        node = node.offsetParent
+      }
       setBtnPos({
-        top: r.top + (r.height - btnH) / 2,
-        right: document.documentElement.clientWidth - r.left + 10,
+        top: top + (pill.offsetHeight - btnH) / 2,
+        right: document.documentElement.clientWidth - left + 10,
       })
     }
     const setup = () => {
@@ -120,6 +127,9 @@ export function SpotifyProvider({ children }) {
     }
     window.addEventListener('resize', place)
     window.addEventListener('scroll', place, true)
+    const vv = window.visualViewport
+    vv?.addEventListener('resize', place)
+    vv?.addEventListener('scroll', place)
     // settle timers: the layout can shift AFTER mount (tablet cap,
     // fonts loading, images) — re-place a few times so the button
     // always ends up beside the pill
@@ -131,6 +141,8 @@ export function SpotifyProvider({ children }) {
       mo?.disconnect()
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
+      vv?.removeEventListener('resize', place)
+      vv?.removeEventListener('scroll', place)
     }
   }, [])
 
@@ -683,8 +695,8 @@ export function SpotifyProvider({ children }) {
           className={`spotify-btn${blurred ? ' is-blurred' : ''}${status === 'ready' ? ' is-on' : ''}`}
           style={
             btnPos
-              ? { position: 'fixed', top: btnPos.top, right: btnPos.right }
-              : { position: 'fixed', top: -100, right: 10, opacity: 0 }
+              ? { position: 'absolute', top: btnPos.top, right: btnPos.right }
+              : { position: 'absolute', top: -100, right: 10, opacity: 0 }
           }
           onClick={handleClick}
           title={status === 'ready' ? (playing ? 'Pause' : 'Play') : 'Connect Spotify'}
