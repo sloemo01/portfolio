@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Home, User, Component, Archive, Mail, Eye, X } from 'lucide-react'
+import { Home, User, Component, Archive, Mail, Eye, X, Download } from 'lucide-react'
 import photo from './assets/photo.png'
 import Water from './Water.jsx'
 import WaterButton, { buttonSvgUri } from './components/WaterButton.jsx'
 import PenSlider, { PenIcon, TrackChevrons, SlideToDesign } from './components/PenSlider.jsx'
 import WorkWithMeButton from './components/WorkWithMeButton.jsx'
+import AddToCartButton from './components/AddToCartButton.jsx'
+import NotFoundPage from './NotFoundPage.jsx'
+import { downloadComponent } from './components/downloads.js'
+import { SpotifyProvider, useSpotify } from './SpotifyPlayer.jsx'
+import PlayerOverlay from './PlayerOverlay.jsx'
 
 const NAV_ITEMS = [
   { icon: Home, label: 'home' },
@@ -102,13 +107,49 @@ function FollowEyes() {
         const ax = Math.cos(idleT.current) * drift
         const ay = Math.sin(idleT.current) * drift
         // orbit radius — big enough to sweep the WHOLE eye edge to edge
-        const R = 7
+        // (scaled with the eye: 6px on a 16px-wide eye ≈ 7px on 20px)
+        const R = 6
         const fx = dir.current.x * R + ax
         const fy = dir.current.y * R + ay
-        // centered glint: -50% offsets + the orbit — symmetric travel
+        // centered glint: -50% offsets + the orbit — symmetric travel.
+        // transform-driven (composited → smooth); no clip anywhere, so
+        // the part poking out the oval is white-on-white on the button
         const t = `translate(calc(-50% + ${fx}px), calc(-50% + ${fy}px))`
         elL.style.transform = t
         elR.style.transform = t
+
+        // snap the eyes container to the DEVICE pixel grid — the button
+        // sits at fractional coords (right:2.6% / bottom:5% of the card),
+        // and a sub-pixel origin makes the small ovals rasterize with
+        // uneven AA (dark edge pixels against the white button).
+        // Rounding to integer CSS px is NOT enough at browser zoom
+        // (0.5 CSS px = 2.8 device px at 5.6x) — round to device px via
+        // devicePixelRatio. Measured every frame from the UNTRANSFORMED
+        // position (rect minus the current transform — no feedback loop,
+        // converges in one frame), so the hover lift (-1px, fractional in
+        // device px at zoom) is re-snapped too.
+        const rootEl = root.current
+        if (rootEl) {
+          const rr = rootEl.getBoundingClientRect()
+          const dpr = window.devicePixelRatio || 1
+          // current transform offset (parse from the inline style)
+          let curX = 0
+          let curY = 0
+          const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(rootEl.style.transform || '')
+          if (m) {
+            curX = parseFloat(m[1])
+            curY = parseFloat(m[2])
+          }
+          const ux = rr.left - curX   // untransformed position
+          const uy = rr.top - curY
+          const ox = (Math.round(ux * dpr) / dpr) - ux
+          const oy = (Math.round(uy * dpr) / dpr) - uy
+          if (ox !== 0 || oy !== 0) {
+            rootEl.style.transform = `translate(${ox}px, ${oy}px)`
+          } else if (rootEl.style.transform) {
+            rootEl.style.transform = ''
+          }
+        }
       }
       raf = requestAnimationFrame(tick)
     }
@@ -127,9 +168,11 @@ function FollowEyes() {
   return (
     <span className="follow-eyes" ref={root} aria-hidden="true">
       <span className="follow-eye">
+        <span className="follow-eye-oval" />
         <span className="follow-glint" ref={glintL} />
       </span>
       <span className="follow-eye">
+        <span className="follow-eye-oval" />
         <span className="follow-glint" ref={glintR} />
       </span>
       {/* blush ovals per the Figma (1:19) — fade in on hover / touch */}
@@ -140,8 +183,9 @@ function FollowEyes() {
 }
 
 function HomeCard({ hidden = false }) {
+  const { mode } = useSpotify()
   return (
-    <div className="card">
+    <div className={`card${mode === 'player' ? ' is-player' : ''}`}>
       {/* light top */}
       <div className="card-top" />
       {/* dark bottom */}
@@ -151,6 +195,9 @@ function HomeCard({ hidden = false }) {
       <div className="koi-zone">
         <Water hidden={hidden} />
       </div>
+
+      {/* player mode overlay — replaces the content while music plays */}
+      <PlayerOverlay />
 
       {/* photo tile straddling the boundary */}
       <div className="photo-tile">
@@ -307,7 +354,7 @@ function AboutPage() {
 }
 
 function ComponentsPage() {
-  const [expanded, setExpanded] = useState(null) // 'water' | 'pen' | null
+  const [expanded, setExpanded] = useState(null) // 'water' | 'pen' | 'wwm' | 'atc' | null
   const [phase, setPhase] = useState('idle') // idle | opening | open | closing
   const [active, setActive] = useState(null) // component actually running
   const gridRef = useRef(null)
@@ -333,6 +380,31 @@ function ComponentsPage() {
     const grid = gridRef.current
     const page = pageRef.current
     if (!card || !grid || !page) return
+    // mobile: the grid is a hidden-scrollbar scrollport (4 cards don't
+    // fit the 517px page). Bring the card into view BEFORE measuring.
+    // The morphing card uses position:fixed (viewport coords) — fixed
+    // escapes the grid's overflow clipping, so the scrollport NEVER
+    // flips: scrollTop is preserved, siblings never move, and the card
+    // is never clipped mid-morph.
+    const mobile = window.matchMedia('(max-width: 1400px)').matches
+    if (mobile) {
+      // NO scrollIntoView / top-alignment: the morphing card is
+      // position:fixed (viewport coords) — it escapes the grid's
+      // scrollport clipping, so the morph works from the card's
+      // CURRENT position. Scrolling the card into view first made it
+      // jump ("moves to the top a bit" when clicking atc's eye).
+      // remember the grid's scroll position — the close snap-back must
+      // restore it so the card lands in flow at EXACTLY the viewport
+      // position it was captured from (else the card jumps up/down at
+      // the end of the close: the "suddenly goes up" bug)
+      grid.dataset.scrollTop = String(grid.scrollTop)
+      grid.dataset.cardOffset = String(card.offsetTop)
+      // disable scroll-snap during the morph — with the card out of
+      // flow, snap repositions the grid to the nearest snap point and
+      // the scroll drifts (the card then lands elsewhere at snap-back)
+      grid.dataset.snapType = grid.style.scrollSnapType || ''
+      grid.style.scrollSnapType = 'none'
+    }
     const from = card.getBoundingClientRect()
     const to = page.getBoundingClientRect()
     origRects.current[key] = from
@@ -340,10 +412,10 @@ function ComponentsPage() {
     grid.style.minHeight = `${grid.getBoundingClientRect().height}px`
     // pin the grid rows so the siblings never move while the morphing
     // card leaves flow (auto rows collapse / stretch — the "blink down"
-    // jump). Mobile: 3 single-column rows. Desktop: 2 rows (row 1 holds
-    // water + pen, row 2 holds wwm).
-    if (window.matchMedia('(max-width: 768px)').matches) {
-      const rows = ['water', 'pen', 'wwm'].map((k) => {
+    // jump). Mobile: 4 single-column rows. Desktop: 2 rows (row 1 holds
+    // water + pen, row 2 holds wwm + atc).
+    if (window.matchMedia('(max-width: 1400px)').matches) {
+      const rows = ['water', 'pen', 'wwm', 'atc'].map((k) => {
         const el = cardRefs.current[k]
         return el ? `${el.getBoundingClientRect().height}px` : 'auto'
       })
@@ -353,14 +425,20 @@ function ComponentsPage() {
         cardRefs.current.water?.getBoundingClientRect().height ?? 0,
         cardRefs.current.pen?.getBoundingClientRect().height ?? 0
       )
-      const h2 = cardRefs.current.wwm?.getBoundingClientRect().height ?? 0
+      const h2 = Math.max(
+        cardRefs.current.wwm?.getBoundingClientRect().height ?? 0,
+        cardRefs.current.atc?.getBoundingClientRect().height ?? 0
+      )
       grid.style.gridTemplateRows = `${h1}px ${h2}px`
     }
     // pin WITHOUT transition — the containing block changes (grid → page)
     card.style.transition = 'none'
-    card.style.position = 'absolute'
-    card.style.top = `${from.top - to.top}px`
-    card.style.left = `${from.left - to.left}px`
+    // MOBILE: fixed (viewport coords) — escapes the grid's scrollport
+    // clipping, so the scrollport never flips and scrollTop survives.
+    // DESKTOP: absolute against the page (its overlay containing block).
+    card.style.position = mobile ? 'fixed' : 'absolute'
+    card.style.top = `${from.top - (mobile ? 0 : to.top)}px`
+    card.style.left = `${from.left - (mobile ? 0 : to.left)}px`
     card.style.width = `${from.width}px`
     card.style.height = `${from.height}px`
     card.style.zIndex = 20
@@ -368,8 +446,11 @@ function ComponentsPage() {
     void card.offsetWidth
     card.style.transition = ''
     setTimeout(() => {
-      card.style.top = '0px'
-      card.style.left = '0px'
+      // DESKTOP: absolute against the page → targets are 0/0 (the
+      // page's top-left IS the full-page rect). MOBILE: fixed against
+      // the viewport → targets are the page's viewport coords.
+      card.style.top = `${mobile ? to.top : 0}px`
+      card.style.left = `${mobile ? to.left : 0}px`
       card.style.width = `${to.width}px`
       card.style.height = `${to.height}px`
       setExpanded(key)
@@ -378,29 +459,43 @@ function ComponentsPage() {
     setTimeout(() => {
       setPhaseBoth('open')
       setActive(key) // NOW the component starts working
-    }, 500)
+    }, 600)
   }
 
   const close = (key) => {
     if (phaseRef.current !== 'open' || expanded !== key) return
-    setActive(null) // stop the component first
     const card = cardRefs.current[key]
     const grid = gridRef.current
     const orig = origRects.current[key]
     if (!card || !grid || !orig) return
     const page = pageRef.current
     const to = page ? page.getBoundingClientRect() : { top: 0, left: 0 }
-    // write the cell targets in a separate task — the transition animates
-    // page → cell
+    // swap the real component for the preview FIRST, while the card is
+    // still expanded — the preview mounts at scale(1), centered, exactly
+    // where the component was (invisible swap, mirrors open).
+    setTimeout(() => setActive(null), 0)
+    // NEXT tick: drop is-expanded + write the cell targets — the
+    // preview transitions 1 → 0.35 in sync with the card box morph
+    // (same 0.55s, same easing).
     setTimeout(() => {
-      card.style.top = `${orig.top - to.top}px`
-      card.style.left = `${orig.left - to.left}px`
+      // MOBILE: fixed (viewport coords) — mirrors open. The card is
+      // already fixed from the open; the targets are viewport coords.
+      const mobile = window.matchMedia('(max-width: 1400px)').matches
+      card.style.top = `${orig.top - (mobile ? 0 : to.top)}px`
+      card.style.left = `${orig.left - (mobile ? 0 : to.left)}px`
       card.style.width = `${orig.width}px`
       card.style.height = `${orig.height}px`
       setExpanded(null)
       setPhaseBoth('closing')
-    }, 0)
+    }, 50)
     setTimeout(() => {
+      // restore the grid's scroll position FIRST — the card is still
+      // fixed and the veil is still opaque, so the scroll jump is
+      // INVISIBLE (the previews are already in their final positions
+      // when the veil lifts — no "previews suddenly appear" pop).
+      if (grid.dataset.scrollTop) {
+        grid.scrollTop = Number(grid.dataset.scrollTop)
+      }
       // snap back into flow (already at the cell coords — no visual jump)
       card.style.transition = 'none'
       card.style.position = ''
@@ -413,8 +508,13 @@ function ComponentsPage() {
       card.style.transition = ''
       grid.style.minHeight = ''
       grid.style.gridTemplateRows = ''   // release the row pin
+      // re-enable scroll-snap (the morph disabled it so the scroll
+      // couldn't drift to a snap point)
+      if (grid.dataset.snapType !== undefined) {
+        grid.style.scrollSnapType = grid.dataset.snapType
+      }
       setPhaseBoth('idle')
-    }, 500)
+    }, 600)
   }
 
   const onEye = (key) => {
@@ -442,7 +542,7 @@ function ComponentsPage() {
   const isMorphing = phase === 'opening' || phase === 'closing'
 
   return (
-    <div className="components-page" ref={pageRef}>
+    <div className={`components-page${isMorphing ? ' is-morphing' : ''}`} ref={pageRef}>
       <div className="about-head">
         <span className="about-kicker">components</span>
         <h2 className="about-title">
@@ -454,7 +554,8 @@ function ComponentsPage() {
 
       <p className="about-bio">
         Small interactive pieces I've built — each one is a self-contained
-        experiment in motion, physics, and feel. Tap the eye to open one.
+        experiment in motion, physics, and feel. Tap the eye to open one, or
+        download the source — every component is MIT licensed, free to use.
       </p>
 
       <div className="components-grid" ref={gridRef}>
@@ -466,6 +567,15 @@ function ComponentsPage() {
             <span className="component-name">water button</span>
             <div className="component-head-right">
               <span className="component-tag">webgl ripples</span>
+              <button
+                type="button"
+                className="component-download"
+                onClick={() => downloadComponent('water')}
+                aria-label="Download water button source"
+                title="Download source (MIT)"
+              >
+                <Download size={15} strokeWidth={2} />
+              </button>
               <button
                 type="button"
                 className="component-eye"
@@ -508,6 +618,15 @@ function ComponentsPage() {
             <span className="component-name">pen slider</span>
             <div className="component-head-right">
               <span className="component-tag">rubber-band physics</span>
+              <button
+                type="button"
+                className="component-download"
+                onClick={() => downloadComponent('pen')}
+                aria-label="Download pen slider source"
+                title="Download source (MIT)"
+              >
+                <Download size={15} strokeWidth={2} />
+              </button>
               <button
                 type="button"
                 className="component-eye"
@@ -553,6 +672,15 @@ function ComponentsPage() {
               <span className="component-tag">eyes · blush · blink</span>
               <button
                 type="button"
+                className="component-download"
+                onClick={() => downloadComponent('wwm')}
+                aria-label="Download work with me source"
+                title="Download source (MIT)"
+              >
+                <Download size={15} strokeWidth={2} />
+              </button>
+              <button
+                type="button"
                 className="component-eye"
                 onClick={() => onEye('wwm')}
                 aria-label={isOpen('wwm') ? 'Close work with me' : 'Open work with me'}
@@ -566,6 +694,42 @@ function ComponentsPage() {
           ) : (
             <div className="component-preview">
               <WorkWithMeButton static />
+            </div>
+          )}
+        </div>
+
+        <div
+          className={`component-card${isOpen('atc') ? ' is-expanded' : ''}${isMorphing ? ' is-morphing' : ''}`}
+          ref={(el) => (cardRefs.current.atc = el)}
+        >
+          <div className="component-head">
+            <span className="component-name">add to cart</span>
+            <div className="component-head-right">
+              <span className="component-tag">waapi timeline</span>
+              <button
+                type="button"
+                className="component-download"
+                onClick={() => downloadComponent('atc')}
+                aria-label="Download add to cart source"
+                title="Download source (MIT)"
+              >
+                <Download size={15} strokeWidth={2} />
+              </button>
+              <button
+                type="button"
+                className="component-eye"
+                onClick={() => onEye('atc')}
+                aria-label={isOpen('atc') ? 'Close add to cart' : 'Open add to cart'}
+              >
+                {isOpen('atc') ? <X size={16} strokeWidth={2} /> : <Eye size={16} strokeWidth={2} />}
+              </button>
+            </div>
+          </div>
+          {active === 'atc' ? (
+            <AddToCartButton />
+          ) : (
+            <div className="component-preview">
+              <AddToCartButton static />
             </div>
           )}
         </div>
@@ -688,22 +852,62 @@ function ContactPage() {
 }
 
 export default function App() {
-  const [active, setActive] = useState(0) // 'home' selected on refresh
+  // ---- hash routing: #home #about #components #archive #contact ----
+  // any other hash (#xyz, #/nope, stale bookmarks) → the 404 page.
+  // The hash drives BOTH states: active (the visible page) and route
+  // (the 404 flag). Nav clicks write the hash; hashchange syncs both.
+  const ROUTES = { home: 0, about: 1, components: 2, archive: 3, contact: 4 }
+  const parseHash = () => {
+    const h = window.location.hash.replace(/^#\/?/, '')
+    // bare URL (no hash — e.g. the Spotify OAuth redirect back) = home;
+    // only a genuinely unknown hash shows the 404
+    if (h === '') return 0
+    return h in ROUTES ? ROUTES[h] : '404'
+  }
+  const [active, setActive] = useState(() => {
+    const p = parseHash()
+    return p === '404' ? 0 : p // 404 shows via route; page state stays home
+  })
+  const [route, setRoute] = useState(parseHash)
   const navRef = useRef(null)
   const itemRefs = useRef([])
   const [glint, setGlint] = useState({ left: 0, width: 0 })
 
+  useEffect(() => {
+    const onHash = () => {
+      const p = parseHash()
+      setRoute(p)
+      setActive(p === '404' ? 0 : p) // keep the page in sync with the hash
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [ROUTES])
+
+  // nav clicks: set the active page AND write the hash (keeps the two
+  // in sync so the 404's "back home" buttons and the nav agree)
+  const navClick = (i) => {
+    setActive(i)
+    const label = NAV_ITEMS[i].label.replace(/[^a-z]/g, '') // home about components archive contact
+    window.location.hash = label === 'contactme' ? 'contact' : label
+  }
+
   // Measure the active item's real position and park the glint exactly over
   // it — the CSS transition then SLIDES it there on every click.
+  // Desktop: 3px inset each side (designed look — the glossy pill sits
+  // subtly inside the item; the wide items make this nearly invisible).
+  // Mobile: FLUSH — the items are ~71px wide, so a fixed 3px inset is
+  // ~4% of the item and reads as "the glint's left edge doesn't align".
   const placeGlint = useCallback(() => {
     const nav = navRef.current
     const item = itemRefs.current[active]
     if (!nav || !item) return
     const nr = nav.getBoundingClientRect()
     const ir = item.getBoundingClientRect()
+    const mobile = window.matchMedia('(max-width: 1400px)').matches
+    const inset = mobile ? 0 : 3
     setGlint({
-      left: ir.left - nr.left + 3,
-      width: ir.width - 6,
+      left: ir.left - nr.left + inset,
+      width: ir.width - inset * 2,
     })
   }, [active])
 
@@ -718,16 +922,19 @@ export default function App() {
   }, [placeGlint])
 
   return (
-    <div className="page">
+    <SpotifyProvider>
+      <div className="page">
       {/* home stays mounted so the water + slider survive page switches;
-          it's hidden with a blur-out when another page is active */}
-      <div className={active === 0 ? 'home-slot' : 'home-slot is-hidden'}>
-        <HomeCard hidden={active !== 0} />
+          it's hidden with a blur-out when another page is active — and on
+          the 404 route too (mobile: the card would otherwise sit above it) */}
+      <div className={active === 0 && route !== '404' ? 'home-slot' : 'home-slot is-hidden'}>
+        <HomeCard hidden={active !== 0 || route === '404'} />
       </div>
       {active === 1 ? <AboutPage /> : null}
       {active === 2 ? <ComponentsPage /> : null}
       {active === 3 ? <ArchivePage /> : null}
       {active === 4 ? <ContactPage /> : null}
+      {route === '404' ? <NotFoundPage /> : null}
 
       {/* bottom nav bar — icons always visible, glossy indicator SLIDES to
           the active item on click */}
@@ -741,7 +948,7 @@ export default function App() {
               }}
               type="button"
               className={`nav-item${active === i ? ' is-active' : ''}`}
-              onClick={() => setActive(i)}
+              onClick={() => navClick(i)}
               title={label}
             >
               <Icon size={24} strokeWidth={1.6} />
@@ -756,6 +963,7 @@ export default function App() {
           aria-hidden="true"
         />
       </nav>
-    </div>
+      </div>
+    </SpotifyProvider>
   )
 }

@@ -599,7 +599,7 @@ export default function Water({ hidden = false }) {
       if (r.width === 0 || r.height === 0) return
       // align the pill with the card's right edge on mobile (flush, like nav);
       // desktop keeps the +10 breathing offset the user approved
-      const mobile = window.matchMedia('(max-width: 768px)').matches
+      const mobile = window.matchMedia('(max-width: 1400px)').matches
       const rightPad = mobile ? 0 : 10
       // CONSISTENT gap: measure the pill's own height and sit it exactly
       // `gap` px above the card — a fixed offset + clamp made the gap

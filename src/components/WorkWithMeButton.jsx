@@ -100,7 +100,8 @@ export default function WorkWithMeButton({ static: isStatic = false }) {
         const ax = Math.cos(idleT.current) * drift
         const ay = Math.sin(idleT.current) * drift
         // orbit radius — big enough to sweep the WHOLE eye edge to edge
-        const R = 7
+        // (scaled with the eye: 6px on a 16px-wide eye ≈ 7px on 20px)
+        const R = 6
         const fx = dir.current.x * R + ax
         const fy = dir.current.y * R + ay
         // centered glint: -50% offsets + the orbit — symmetric travel
@@ -125,9 +126,11 @@ export default function WorkWithMeButton({ static: isStatic = false }) {
     <button type="button" className="wwm-button" onClick={onBlushClick}>
       <span className="wwm-eyes" ref={root} aria-hidden="true">
         <span className="wwm-eye">
+          <span className="wwm-eye-oval" />
           <span className="wwm-glint" ref={glintL} />
         </span>
         <span className="wwm-eye">
+          <span className="wwm-eye-oval" />
           <span className="wwm-glint" ref={glintR} />
         </span>
         <span className="wwm-blush left" />

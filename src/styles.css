@@ -325,7 +325,20 @@ body {
   letter-spacing: 0.02em;
   text-decoration: none;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;   /* softer lift */
+}
+
+/* invisible 14px hit ring around the button — hover (and click) activate
+   14px outside the visible pill, so the eyes/blush respond early.
+   Hover-only: touch devices keep their normal tap behavior. */
+@media (hover: hover) {
+  .work-with-me::before {
+    content: '';
+    position: absolute;
+    inset: -14px;
+    border-radius: inherit;
+    pointer-events: auto;
+  }
 }
 
 .work-with-me:hover {
@@ -349,12 +362,24 @@ body {
 
 .follow-eye {
   position: relative;
-  width: 20px;
-  height: 38px;   /* rx:ry = 106:204 ≈ 1:1.92 */
+  width: 16px;
+  height: 30px;   /* rx:ry = 106:204 ≈ 1:1.92 — scaled down from 20×38
+                     so the eyes balance the 15px text (58% of the 52px
+                     button instead of 73%) */
+  transition: transform 0.15s ease-in-out;   /* blink squash */
+}
+
+/* the dark oval — a PAINTED child (border-radius AA'd by the
+   rasterizer). The glint is NOT clipped by the eye at all: it's a
+   sibling on top, and the part that pokes out the oval's edge lands
+   on the button's white — white-on-white, invisible. No clip → no
+   aliased clip edge, and the glint stays transform-driven
+   (composited → smooth movement). */
+.follow-eye-oval {
+  position: absolute;
+  inset: 0;
   border-radius: 50%;
   background: #151515;   /* same dark as the card */
-  overflow: hidden;
-  transition: transform 0.15s ease-in-out;   /* blink squash */
 }
 
 /* blink — the oval squashes to a slit (glint clipped by overflow) */
@@ -362,19 +387,24 @@ body {
   transform: scaleY(0.06);
 }
 
-/* white highlight — Figma: 76.9% × 43.6% of the eye, CENTERED so the
-   orbit is symmetric (the JS -50% offsets + radius sweep the whole eye
-   edge to edge — no side is constrained) */
+/* white highlight — 73% × 34% of the eye (scaled down from Figma's
+   76.9% × 43.6% so the eye reads DARK with a glint, not a white blob
+   with a thin dark rim). CENTERED so the orbit is symmetric (the JS
+   -50% offsets + radius sweep the whole eye edge to edge — no side
+   is constrained).
+   transform-driven (composited → smooth). No clip anywhere: the part
+   poking out the oval is white-on-white against the button. */
 .follow-glint {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 76.9%;
-  height: 43.6%;
+  width: 73%;
+  height: 34%;
   border-radius: 50%;
   background: #ffffff;
   display: block;
-  will-change: transform;
+  z-index: 1;             /* above the oval */
+  will-change: transform;  /* composited layer → smooth movement */
 }
 
 /* blush ovals — Figma: #FF2E2E, ~88% of the eye's rx, centered on the
@@ -415,7 +445,10 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 14px 7px 23px;   /* left side stretched like the home one */
+  padding: 7px 16px;   /* SYMMETRIC — the home button's asymmetric
+                          23px left padding (a home-specific request)
+                          leaked into the components copy, shifting the
+                          eyes+text left inside the pill. Balanced here. */
   border-radius: 999px;
   background: #ffffff;
   color: #151515;
@@ -452,15 +485,25 @@ body {
 
 .wwm-eye {
   position: relative;
-  width: 20px;
-  height: 38px;   /* rx:ry = 106:204 ≈ 1:1.92 */
-  border-radius: 50%;
-  background: #151515;   /* same dark as the card */
-  overflow: hidden;
+  width: 16px;
+  height: 30px;   /* rx:ry = 106:204 ≈ 1:1.92 — same balance as home */
   transition: transform 0.15s ease-in-out;   /* blink squash */
 }
 
-/* blink — the oval squashes to a slit (glint clipped by overflow) */
+/* the dark oval — a PAINTED child (border-radius AA'd by the
+   rasterizer). The glint is NOT clipped by the eye at all: it's a
+   sibling on top, and the part that pokes out the oval's edge lands
+   on the button's white — white-on-white, invisible. No clip → no
+   aliased clip edge, and the glint stays transform-driven
+   (composited → smooth movement). */
+.wwm-eye-oval {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #151515;   /* same dark as the card */
+}
+
+/* blink — the oval squashes to a slit */
 .wwm-eyes.is-blinking .wwm-eye {
   transform: scaleY(0.06);
 }
@@ -469,12 +512,13 @@ body {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 76.9%;
-  height: 43.6%;
+  width: 73%;
+  height: 34%;
   border-radius: 50%;
   background: #ffffff;
   display: block;
-  will-change: transform;
+  z-index: 1;             /* above the oval */
+  will-change: transform;  /* composited layer → smooth movement */
 }
 
 /* blush ovals — same % geometry as the home eyes */
@@ -505,9 +549,938 @@ body {
 }
 
 /* inside the expanded card / preview — normal size, centered */
-.component-card.is-expanded .wwm-button,
-.component-preview .wwm-button {
+.component-card.is-expanded .wwm-button {
   margin: auto;
+}
+/* in the PREVIEW (non-expanded), margin:auto would absorb ALL free
+   space and override the preview's bottom alignment (justify-content:
+   flex-end) — the button floated 2px higher than water/pen. Horizontal
+   auto only; vertical placement follows the preview's flex-end. */
+.component-preview .wwm-button {
+  margin: 0 auto;
+}
+
+/* the preview is STATIC — no hover, no click, no blush, no lift. The
+   component only works after the eye-icon morph (desktop AND mobile). */
+.component-preview .wwm-button {
+  pointer-events: none;
+}
+.component-preview .wwm-button:hover {
+  transform: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+.component-preview .wwm-button:hover .wwm-blush {
+  opacity: 0;
+}
+
+/* ============ 404 / NOT FOUND ============
+   Same dark rectangle as the other pages — a lost page shouldn't feel
+   like a different website. The "404" glyphs are baked into a canvas
+   texture (see NotFoundPage.jsx) that the WebGL ripple engine refracts:
+   click the numbers and the ink bends like water. */
+.notfound-page {
+  --page-radius: clamp(20px, 3.14cqw, 44px);
+  width: min(1150px, 90%);
+  aspect-ratio: 1400 / 780;
+  border-radius: var(--page-radius);
+  background: #151515;
+  box-shadow: 0 30px 80px rgba(25, 24, 24, 0.18);
+  padding: clamp(18px, 2.2cqw, 30px) clamp(44px, 6cqw, 88px) clamp(49px, 5.2cqw, 69px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #f2f2f2;
+  overflow: hidden;
+  position: relative;
+}
+
+.nf-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  margin-bottom: clamp(8px, 1cqw, 14px);
+}
+
+.nf-ripple-text {
+  position: relative;
+  z-index: 0; /* stacking context: the z-index:-1 ripple canvas paints
+                 ABOVE the CSS background texture, below the (transparent)
+                 DOM text — same recipe as the text-ripple demo */
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(120px, 18cqh, 190px);
+  font-weight: 600;
+  line-height: 1.05;
+  color: #f2ede4; /* visible until the baked texture is ready */
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  cursor: crosshair;
+}
+/* Ripple mode: the DOM glyphs go transparent — the visible "404" is the
+   baked canvas texture, which is what the WebGL wave refracts. */
+.nf-ripple-text.ripple {
+  color: transparent;
+}
+
+.nf-caption {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(20px, 2.4cqw, 34px);
+  font-weight: 500;
+  color: #f2ede4;
+  margin-top: clamp(10px, 1.4cqw, 20px);
+  letter-spacing: 0.005em;
+}
+
+.nf-body {
+  max-width: 46ch;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: clamp(12px, 1.15cqw, 16px);
+  line-height: 1.65;
+  color: #8a857c;
+  margin-top: clamp(8px, 1cqw, 14px);
+}
+
+.nf-actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.4cqw, 20px);
+  margin-top: clamp(16px, 2.3cqw, 32px);
+}
+
+.nf-home {
+  border: none;
+  border-radius: 999px;
+  background: #f2ede4;
+  color: #151515;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: clamp(12px, 1.1cqw, 15px);
+  font-weight: 600;
+  padding: clamp(8px, 0.9cqw, 12px) clamp(18px, 2cqw, 28px);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.nf-home:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(242, 237, 228, 0.18);
+}
+
+.nf-ghost {
+  border: 1px solid #2e2d2b;
+  border-radius: 999px;
+  background: transparent;
+  color: #8a857c;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: clamp(12px, 1.1cqw, 15px);
+  font-weight: 500;
+  padding: clamp(8px, 0.9cqw, 12px) clamp(18px, 2cqw, 28px);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.nf-ghost:hover {
+  color: #f2ede4;
+  border-color: #8a857c;
+}
+
+.nf-hint {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: clamp(10px, 0.9cqw, 13px);
+  letter-spacing: 0.02em;
+  color: #5c5851;
+  margin-top: clamp(14px, 2cqw, 28px);
+}
+
+/* ============ SPOTIFY PLAYER ============
+   Floating connect button (left of the day-slider pill) + player-mode
+   overlay inside the home card. The button blurs out with the pill on
+   other pages; the overlay replaces the card's content while playing. */
+.spotify-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid #282828;
+  background: #1d1d1f;
+  cursor: pointer;
+  z-index: 60;
+  /* emboss: light top sheen + dark bottom inset — the house recipe */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.6),
+    0 2px 6px rgba(0, 0, 0, 0.3);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.2s ease,
+    opacity 0.4s ease;
+}
+.spotify-btn:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.6),
+    0 0 14px rgba(242, 237, 228, 0.35);
+}
+.spotify-btn:active {
+  transform: scale(0.94);
+}
+.spotify-btn.is-on {
+  border-color: rgba(29, 185, 84, 0.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.6),
+    0 0 12px rgba(29, 185, 84, 0.4);
+}
+.spotify-btn.is-blurred {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* player overlay — a TRANSPARENT layer over the card's content area.
+   It reuses the card's own slots: album art sits where the photo tile
+   sits, the track name where "sloemo" sits, the artist where the role
+   sits, the controls where work-with-me sits. The card's original
+   content fades out underneath (see .card.is-player below). */
+.player-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  animation: progressive-blur 0.6s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+}
+/* frosted panel — ONLY below the water banner (top 38% is the WebGL
+   zone and must stay crisp). SOLID dark — the same #151515 as the
+   card's bottom half, no gradient, no glow. The blur stays for the
+   glass feel but the base is the rectangle's own black. */
+.player-overlay::before {
+  content: '';
+  position: absolute;
+  top: 38%;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #151515;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: -1;
+}
+/* top-right: search icon + exit pill, below the clock */
+.player-top {
+  position: absolute;
+  top: calc(38% + 14px);
+  right: 2.3%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 2;
+}
+/* the search pill flies ABOVE the backdrop during the morph — but
+   ONLY the pill. The exit button fades OUT entirely while the modal
+   is open (the translucent backdrop would otherwise ghost it through),
+   and fades back in on close. */
+.player-top.is-above .player-search-btn,
+.player-top.is-closing .player-search-btn {
+  position: relative;
+  z-index: 50;
+}
+.player-top.is-above .player-exit {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.player-top:not(.is-above) .player-exit {
+  opacity: 1;
+  transition: opacity 0.25s ease;
+}
+.player-search-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #282828;
+  border-radius: 999px;
+  /* frosted glass — translucent + blur, matching the day-slider pill */
+  background: rgba(25, 24, 24, 0.6);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #a6a6a6;
+  padding: clamp(7px, 0.8cqw, 10px) clamp(14px, 1.4cqw, 18px);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.player-search-label {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(11px, 1cqw, 13px);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.player-search-btn:hover {
+  color: #f2ede4;
+  border-color: #555555;
+}
+.player-search-btn:active {
+  transform: scale(0.95);
+}
+.player-search-btn.is-on {
+  color: #151515;
+  background: #f2ede4;
+  border-color: #f2ede4;
+}
+/* exit player — white pill, black text, sits in the dark part of the
+   card just BELOW the clock (the clock is bottom-right inside the
+   water banner; this lands right under the 38% seam, where the socials
+   live in normal mode — they're hidden in player mode, so the spot is
+   free). */
+.player-exit {
+  border: none;
+  border-radius: 999px;
+  background: #f2ede4;
+  color: #151515;
+  font-family: 'Space Grotesk', sans-serif;   /* the site's font */
+  font-size: clamp(12px, 1.1cqw, 15px);
+  font-weight: 600;
+  padding: clamp(7px, 0.8cqw, 10px) clamp(16px, 1.6cqw, 22px);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.player-exit:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(242, 237, 228, 0.18);
+}
+.player-exit:active {
+  transform: scale(0.96);
+}
+/* album art — the photo tile's exact spot (left 6.5%, top 38%) */
+.player-art {
+  position: absolute;
+  left: 6.5%;
+  top: 38%;
+  transform: translateY(-50%);
+  width: clamp(100px, 15.7cqw, 220px);
+  height: clamp(100px, 15.7cqw, 220px);
+  border-radius: clamp(18px, 2.57cqw, 36px);
+  border: clamp(3px, 0.43cqw, 6px) solid var(--dark);
+  overflow: hidden;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.player-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.player-art-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #191818;
+}
+/* track name + artist — the name-block's spot (top 53.4%, left-aligned) */
+.player-meta {
+  position: absolute;
+  top: 53.4%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(6px, 0.7cqw, 10px);
+  padding: 0 clamp(44px, 6cqw, 88px);
+  z-index: 1;
+}
+.player-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(18px, 2.2cqw, 30px);   /* much smaller than the 6cqw name */
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  /* line-height 1.1 + overflow hidden clipped descenders (g, y, p) —
+     the Fraunces glyphs dip below the line box. 1.25 gives them room,
+     and the padding-bottom keeps the ellipsis from eating the tail. */
+  line-height: 1.25;
+  padding-bottom: 0.08em;
+  color: var(--paper);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.player-artist {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(9px, 0.9cqw, 12px);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  color: rgba(242, 242, 242, 0.55);
+}
+/* progress bar — under the meta, same left padding */
+.player-progress {
+  position: absolute;
+  top: 66%;
+  left: clamp(44px, 6cqw, 88px);
+  right: clamp(44px, 6cqw, 88px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 1;
+}
+.player-bar {
+  position: relative;
+  height: 3px;   /* same thinness as the day-slider track */
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.30);   /* day-slider track */
+  cursor: pointer;
+  touch-action: none;   /* let pointermove drive the drag, not scroll */
+}
+.player-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: #f2ede4;   /* off-white accent, not Spotify green */
+  transition: width 0.5s linear;
+}
+/* draggable thumb — day-slider thumb: white, 12px, soft shadow */
+.player-bar-thumb {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+.player-bar:hover .player-bar-thumb,
+.player-bar.dragging .player-bar-thumb {
+  opacity: 1;
+}
+.player-times {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(9px, 0.8cqw, 11px);
+  color: #5c5851;
+}
+/* controls — the work-with-me spot, bottom right */
+.player-controls {
+  position: absolute;
+  right: clamp(44px, 6cqw, 88px);
+  bottom: clamp(30px, 4cqw, 55px);
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.2cqw, 16px);
+  /* room for the volume slider at the row's right edge (it lives
+     outside the row now) */
+  padding-right: clamp(80px, 9cqw, 120px);
+  z-index: 1;
+}
+.player-ctl {
+  width: clamp(34px, 3.4cqw, 46px);
+  height: clamp(34px, 3.4cqw, 46px);
+  border-radius: 50%;
+  border: 1px solid #282828;
+  background: #191818;
+  color: #f2ede4;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.player-ctl:hover {
+  background: #282828;
+  border-color: #555555;
+}
+.player-ctl:active {
+  transform: scale(0.92);
+}
+.player-ctl-sm {
+  width: clamp(28px, 2.8cqw, 36px);
+  height: clamp(28px, 2.8cqw, 36px);
+  position: relative;   /* anchor for the repeat-one badge */
+}
+/* repeat-one badge — small circle with "1", outside the button's
+   top-right corner so the state is unmistakable */
+.player-repeat-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #f2ede4;
+  color: #151515;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.player-ctl.is-on {
+  color: #151515;
+  background: #f2ede4;
+  border-color: #f2ede4;
+}
+.player-play {
+  width: clamp(44px, 4.4cqw, 58px);
+  height: clamp(44px, 4.4cqw, 58px);
+  background: #f2ede4;
+  border-color: #f2ede4;
+  color: #151515;
+}
+.player-play:hover {
+  background: #ffffff;
+  border-color: #ffffff;
+}
+/* volume — icon + slider, off-white accent. Absolute against the
+   card, at the controls row's right edge (desktop). */
+.player-vol {
+  position: absolute;
+  right: clamp(44px, 6cqw, 88px);
+  bottom: clamp(30px, 4cqw, 55px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #8a857c;
+}
+.player-vol-slider {
+  width: clamp(50px, 6cqw, 80px);
+  height: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: #2e2d2b;
+  border-radius: 999px;
+  outline: none;
+  cursor: pointer;
+}
+.player-vol-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #f2ede4;
+  border: none;
+  cursor: pointer;
+}
+.player-vol-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #f2ede4;
+  border: none;
+  cursor: pointer;
+}
+/* bottom-left: stage-mic lyrics pill — same bottom offset as the
+   transport controls (mirrored left), pill like the exit button */
+.player-side {
+  position: absolute;
+  left: clamp(44px, 6cqw, 88px);
+  bottom: clamp(30px, 4cqw, 55px);
+  z-index: 1;
+}
+.player-lyrics-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #282828;
+  border-radius: 999px;
+  background: #191818;
+  color: #a6a6a6;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(11px, 1cqw, 13px);
+  font-weight: 500;
+  padding: clamp(7px, 0.8cqw, 10px) clamp(14px, 1.4cqw, 18px);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.player-lyrics-btn:hover {
+  color: #f2ede4;
+  border-color: #555555;
+}
+.player-lyrics-btn:active {
+  transform: scale(0.95);
+}
+.player-lyrics-btn.is-on {
+  color: #151515;
+  background: #f2ede4;
+  border-color: #f2ede4;
+}
+/* browse modal — centered window, blur behind, click-outside closes */
+.player-browse-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* blur below the search window — the player content behind goes
+     soft; the water banner stays crisp (blur only below 38%) */
+  background: rgba(21, 21, 21, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  /* fade-in only — NO filter animation. Blurring a semi-transparent
+     dark layer smears the bright content behind into a white halo,
+     and animating backdrop-filter is a known Chrome white-flash
+     trigger. The blur stays static; only opacity moves. */
+  animation: browse-backdrop-in 0.3s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+}
+@keyframes browse-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* closing: the backdrop fades out in sync with the button's flight
+   home — the dark never pops off, it dissolves */
+.player-browse-backdrop.is-closing {
+  animation: browse-backdrop-out 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes browse-backdrop-out {
+  to {
+    opacity: 0;
+  }
+}
+.player-browse {
+  width: min(560px, 78%);
+  max-height: 70%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #151515;
+  border: 1px solid #282828;
+  border-radius: 20px;
+  overflow: hidden;   /* nothing escapes the rounded rectangle — the
+                          fades clip to the modal's own shape */
+  padding: clamp(16px, 2cqw, 24px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+  /* MORPH: the window grows out of the search button's corner (top
+     right) — scale + blur-in from that origin reads as the button
+     morphing into the menu, not a pop from the center */
+  transform-origin: top right;
+  animation: player-pop 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+/* closing: the window shrinks back toward the search button's corner
+   while the button flies home — the two read as one motion. NO blur:
+   blurring off-white text on dark smears it into a white glow. */
+.player-browse.is-closing {
+  animation: player-pop-out 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes player-pop-out {
+  to {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+@keyframes player-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.player-browse-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* the search icon INSIDE the tube — left side of the input */
+.player-browse-search-icon {
+  position: absolute;
+  left: clamp(14px, 1.5cqw, 18px);
+  color: #5c5851;
+  pointer-events: none;
+  z-index: 1;
+}
+.player-browse-search input {
+  flex: 1;
+  min-width: 0;
+  background: #191818;
+  border: 1px solid #282828;
+  border-radius: 999px;
+  color: #f2ede4;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(12px, 1.1cqw, 15px);
+  padding: clamp(8px, 0.9cqw, 11px) clamp(16px, 1.6cqw, 20px) clamp(8px, 0.9cqw, 11px) clamp(36px, 3.4cqw, 44px);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+.player-browse-search input::placeholder {
+  color: #5c5851;
+}
+.player-browse-search input:focus {
+  border-color: #f2ede4;
+}
+.player-browse-hint {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(10px, 0.9cqw, 12px);
+  color: #5c5851;
+}
+/* lyrics modal — karaoke view. Lyric lines in Fraunces (the
+   portfolio's serif), small UI in Inter. */
+.player-lyrics {
+  width: min(480px, 72%);
+  max-height: 72%;
+}
+.player-lyrics-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #282828;
+}
+.player-lyrics-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(15px, 1.5cqw, 20px);
+  font-weight: 600;
+  color: #f2ede4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.player-lyrics-artist {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(10px, 0.9cqw, 12px);
+  color: #5c5851;
+}
+.player-lyrics-stage {
+  position: relative;
+}
+.player-lyrics-body {
+  overflow-y: auto;
+  max-height: 42vh;
+  padding: 14px 0;
+  scroll-behavior: smooth;
+  /* no scrollbar — the white bar on the right is gone; scrolling
+     still works, it just doesn't paint a slider */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.player-lyrics-body::-webkit-scrollbar {
+  display: none;
+}
+/* edge fades — gradient masks over the scroll area, same dark as the
+   modal so lines dissolve into the panel. Clipped by the modal's
+   overflow: hidden, so they always stay inside the rounded rectangle. */
+.player-lyrics-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 40px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(to bottom, #151515 0%, rgba(21, 21, 21, 0.9) 45%, rgba(21, 21, 21, 0) 100%);
+  transition: opacity 0.35s ease;
+}
+.player-lyrics-fade-top {
+  top: 0;
+  opacity: 0;   /* off at the top — fades in only when content scrolls up */
+}
+.player-lyrics-fade-top.is-on {
+  opacity: 1;
+}
+.player-lyrics-fade-bottom {
+  bottom: 0;
+  background: linear-gradient(to top, #151515 0%, rgba(21, 21, 21, 0.9) 45%, rgba(21, 21, 21, 0) 100%);
+  opacity: 1;   /* always on — content always continues below */
+}
+.player-lyric-line {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(15px, 1.6cqw, 21px);
+  line-height: 1.5;
+  /* dimmed — reduced opacity instead of blur; the line being sung is
+     the only bright thing in the panel */
+  color: rgba(242, 237, 228, 0.35);
+  text-align: center;   /* centered — Spotify karaoke alignment */
+  padding: 6px 0;
+  transition: color 0.3s ease, transform 0.3s ease;
+}
+.player-lyric-line.is-active {
+  color: #f2ede4;   /* the highlighted line — bright off-white */
+  transform: scale(1.03);
+}
+.player-browse-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  max-height: 40vh;
+  padding-right: 4px;
+}
+.player-browse-list::-webkit-scrollbar {
+  width: 6px;
+}
+.player-browse-list::-webkit-scrollbar-thumb {
+  background: #2e2d2b;
+  border-radius: 999px;
+}
+.player-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  padding: 6px 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease;
+}
+.player-result:hover {
+  background: #282828;
+}
+.player-result img {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex: none;
+}
+.player-result-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.player-result-name {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(11px, 1cqw, 13px);
+  font-weight: 600;
+  color: #f2ede4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.player-result-artist {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(9px, 0.8cqw, 11px);
+  color: #8a857c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.player-result-play {
+  color: #f2ede4;
+  flex: none;
+}
+/* library tabs — liked / playlists / recent */
+.player-lib {
+  display: flex;
+  gap: 8px;
+}
+.player-lib-tab {
+  border: 1px solid #282828;
+  border-radius: 999px;
+  background: #191818;
+  color: #8a857c;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(9px, 0.85cqw, 12px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: clamp(5px, 0.6cqw, 8px) clamp(12px, 1.2cqw, 16px);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.player-lib-tab:hover {
+  color: #f2ede4;
+  border-color: #555555;
+}
+.player-lib-tab.is-on {
+  background: #f2ede4;
+  border-color: #f2ede4;
+  color: #151515;
+}
+/* load more — pages through the whole library (50 at a time) */
+.player-more {
+  border: 1px solid #282828;
+  border-radius: 999px;
+  background: #191818;
+  color: #8a857c;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(9px, 0.85cqw, 12px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: clamp(5px, 0.6cqw, 8px) clamp(12px, 1.2cqw, 16px);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.player-more:hover {
+  color: #f2ede4;
+  border-color: #555555;
+}
+.player-wait,
+.player-error,
+.player-idle-text {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(11px, 1cqw, 14px);
+  color: #8a857c;
+}
+.player-idle {
+  position: absolute;
+  top: 38%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 1.2cqw, 16px);
+  transform: translateY(-50%);
+}
+.player-art-idle {
+  position: static;
+  transform: none;
+  width: clamp(80px, 10cqw, 120px);
+  height: clamp(80px, 10cqw, 120px);
+}
+.player-error {
+  position: absolute;
+  top: 45%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: #e05c5c;
+  padding: 0 clamp(44px, 6cqw, 88px);
+}
+
+/* player mode: the card's normal content fades out while music plays.
+   The card's children run a progressive-blur animation with
+   fill-mode: both — the fill HOLDS opacity:1 forever, which beats the
+   opacity:0 rule (animations outrank normal declarations). The
+   animation must be killed too, or the text never hides. */
+.card.is-player .photo-tile,
+.card.is-player .home-socials,
+.card.is-player .work-with-me,
+.card.is-player .content {
+  animation: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
 }
 
 /* ============ PHOTO TILE ============ */
@@ -603,7 +1576,7 @@ body {
 }
 
 /* ============ MOBILE (stacked layout) ============ */
-@media (max-width: 768px) {
+@media (max-width: 1400px) {
   #root {
     padding: 84px 12px 28px;   /* more top negative space (slider zone) + bottom */
   }
@@ -697,13 +1670,13 @@ body {
   }
 
   .follow-eye {
-    width: 17px;
-    height: 32px;   /* same 1:1.92 ratio */
+    width: 14px;
+    height: 26px;   /* same 1:1.92 ratio — scaled with the desktop eye */
   }
 
   .follow-glint {
-    width: 76.9%;
-    height: 43.6%;
+    width: 73%;
+    height: 34%;
   }
 
   .content {
@@ -1032,6 +2005,10 @@ body {
   font-size: clamp(16px, 1.9cqw, 26px);
   font-weight: 700;
   color: #f2f2f2;
+}
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
 }
 .stat-label {
   font-size: clamp(9px, 0.86cqw, 12px);
@@ -1364,6 +2341,35 @@ body {
 .archive-page > *:nth-child(2) { animation-delay: 0.1s; }
 .archive-page > *:nth-child(3) { animation-delay: 0.18s; }
 
+/* components: same top-to-bottom cascade (head → bio → cards).
+   The GRID itself never animates filter — a filter on the grid (even
+   transient, mid-animation) makes it the containing block for the
+   morphing card, so the morph's top/left resolve against the grid
+   instead of the page ("goes down then comes back up" + left/right
+   jumps when clicked during the reveal). The cards blur in instead —
+   a card's own filter doesn't affect its containing block. */
+.components-page > .about-head,
+.components-page > .about-bio,
+.notfound-page > * {
+  animation: progressive-blur 1.1s cubic-bezier(0.22, 0.9, 0.3, 1) backwards;
+}
+.components-page > .about-head { animation-delay: 0.02s; }
+.components-page > .about-bio { animation-delay: 0.1s; }
+.components-page .about-title { animation-delay: 0.02s; }
+.notfound-page > *:nth-child(1) { animation-delay: 0.02s; }
+.notfound-page > *:nth-child(2) { animation-delay: 0.08s; }
+.notfound-page > *:nth-child(3) { animation-delay: 0.16s; }
+.notfound-page > *:nth-child(4) { animation-delay: 0.24s; }
+.notfound-page > *:nth-child(5) { animation-delay: 0.32s; }
+.notfound-page > *:nth-child(6) { animation-delay: 0.4s; }
+.components-grid .component-card {
+  animation: progressive-blur 1.1s cubic-bezier(0.22, 0.9, 0.3, 1) backwards;
+}
+.components-grid .component-card:nth-child(1) { animation-delay: 0.18s; }
+.components-grid .component-card:nth-child(2) { animation-delay: 0.26s; }
+.components-grid .component-card:nth-child(3) { animation-delay: 0.34s; }
+.components-grid .component-card:nth-child(4) { animation-delay: 0.42s; }
+
 /* home stays mounted but hidden when another page is active — it blurs
    out smoothly instead of vanishing */
 .home-slot {
@@ -1396,7 +2402,7 @@ body {
    in the same commit as the class change — that race is fixed in Water.jsx
    (memoized pill position), so mobile now blurs exactly like desktop:
    blur(10px) + opacity 0, no movement. */
-@media (max-width: 768px) {
+@media (max-width: 1400px) {
   .day-slider {
     /* left padding matches the LIVE button's vertical padding (4px) */
     padding: 4px 9px 4px 4px;
@@ -1426,11 +2432,12 @@ body {
 
 /* when another page is active, it overlays the home card's slot instead
    of stacking below it — the layout never shifts, the nav stays put */
-@media (min-width: 769px) {
+@media (min-width: 1401px) {
   .about-page,
   .contact-page,
   .archive-page,
-  .components-page {
+  .components-page,
+  .notfound-page {
     position: absolute;
     top: 0;
     left: 50%;
@@ -1528,7 +2535,7 @@ body {
 }
 
 /* ============ ABOUT PAGE — MOBILE ============ */
-@media (max-width: 768px) {
+@media (max-width: 1400px) {
   .about-page {
     width: 100%;
     aspect-ratio: auto;
@@ -1578,7 +2585,7 @@ body {
 }
 
 /* ============ ARCHIVE PAGE — MOBILE ============ */
-@media (max-width: 768px) {
+@media (max-width: 1400px) {
   .archive-page {
     width: 100%;
     aspect-ratio: auto;
@@ -1623,7 +2630,7 @@ body {
 }
 
 /* ============ CONTACT PAGE — MOBILE ============ */
-@media (max-width: 768px) {
+@media (max-width: 1400px) {
   .contact-page {
     width: 100%;
     aspect-ratio: auto;
@@ -1636,6 +2643,11 @@ body {
     margin-top: 0;
     flex-direction: column;   /* X logo drops below the title */
     align-items: flex-start;
+  }
+  /* the desktop 10%-smaller title (clamp 27–65px) overrides the
+     mobile 24px — force it back to the unified mobile size */
+  .contact-page .about-title {
+    font-size: 24px;
   }
   .dm-x-btn {
     margin-top: 0;
@@ -1653,7 +2665,7 @@ body {
    On mobile the pages flow normally (no overlay), so the hidden home
    card must collapse — otherwise it leaves a big empty gap above the
    page. The slider survives: it's portal'd to <body>. */
-@media (max-width: 768px) {
+@media (max-width: 1400px) {
   .home-slot.is-hidden .card {
     display: none;
   }
@@ -1664,11 +2676,12 @@ body {
    fixed height, content top-aligned, negative space below. The
    components page is EXCLUDED — it has three cards with normal-size
    components, so it grows with its content (min-height floor). */
-@media (max-width: 768px) {
+@media (max-width: 1400px) {
   .card,
   .about-page,
   .archive-page,
-  .contact-page {
+  .contact-page,
+  .notfound-page {
     /* hard unified height: the card is FIXED, same value for all four pages.
        svh = height with the browser chrome VISIBLE (real phone), so the
        card + nav always fit without scrolling. Content never grows the card. */
@@ -1685,7 +2698,7 @@ body {
 }
 
 /* ============ NAV BAR — MOBILE ============ */
-@media (max-width: 768px) {
+@media (max-width: 1400px) {
   .nav-bar {
     width: 100%;
     height: 64px;
@@ -1731,6 +2744,9 @@ body {
      Mobile gets position:relative in its own media block. */
 }
 
+/* NOT used: the white-veil experiment (black-band cover) was reverted
+   — it made the close look white/blurred and broke the smooth morph. */
+
 .components-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1767,6 +2783,11 @@ body {
   grid-row: 2;
 }
 
+.components-grid .component-card:nth-child(4) {
+  grid-column: 2;
+  grid-row: 2;
+}
+
 .component-card {
   display: flex;
   flex-direction: column;
@@ -1779,18 +2800,15 @@ body {
   overflow: hidden;
   /* box-property morph: top/left/width/height transition to the full
      page rect — NO transform, so the border stays a real 1px and the
-     corners stay real 20px at every frame */
-  transition: top 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-    left 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+     corners stay real 20px at every frame.
+     SMoother: easeOutExpo-style curve (0.16, 1, 0.3, 1) — fast start,
+     long soft landing (no overshoot). 0.55s matches the preview scale
+     so the card and its content grow in sync. */
+  transition: top 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+    left 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+    width 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+    height 0.55s cubic-bezier(0.16, 1, 0.3, 1);
 }
-
-/* component cards: transparent white gradient at the top so the title,
-   toggle, and component previews read clearly against the busy content —
-   applied to ALL cards (water, pen, work with me). Covers the head AND
-   the top of the preview design below it, so the preview content never
-   clashes with the head text. */
 .components-grid .component-card {
   background:
     linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.92) 50%, rgba(255, 255, 255, 0) 100%),
@@ -1911,6 +2929,32 @@ body {
   transform: scale(0.94);
 }
 
+/* download button — same ghost style as the eye toggle, slightly
+   smaller (15px icon vs 16px) so the eye stays the primary control */
+.component-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid #282828;
+  background: #ffffff;
+  color: #151515;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+  flex: none;
+}
+
+.component-download:hover {
+  transform: scale(1.08);
+  background: #e9e9e4;
+}
+
+.component-download:active {
+  transform: scale(0.94);
+}
+
 /* the preview shows the ORIGINAL component at 55% scale — exact
    proportions, just smaller (desktop AND mobile). The morph grows the
    card AND scales the content to 100% in sync (same 0.45s easing); the
@@ -1918,10 +2962,44 @@ body {
 .component-card > .component-preview {
   transform: scale(0.55);
   transform-origin: center;
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .component-card.is-expanded > .component-preview {
   transform: scale(1);
+}
+
+/* water card preview (DESKTOP): same miniature treatment as the pen
+   card — 0.35 scale, center origin, exact proportions. The is-expanded
+   reset (higher specificity) restores scale(1) so the morph still lands
+   at full size. */
+@media (min-width: 1401px) {
+  .components-grid .component-card:nth-child(1) > .component-preview {
+    transform: scale(0.35);
+  }
+  .components-grid .component-card:nth-child(1).is-expanded > .component-preview {
+    transform: scale(1);
+  }
+  /* water's preview stays EXACTLY where it was (cap 12) — the other
+     three previews shift DOWN to match it (see below). */
+  /* ALL FOUR previews render their content at the SAME visual height
+     (water's 25px) — centered content then leaves the SAME bottom cap
+     in every card (the "caps differ" bug). Scale factors from the
+     measured untransformed heights: pen 146px → 0.17, wwm 44px →
+     0.57, atc 62px → 0.40. */
+  .components-grid .component-card:nth-child(3) > .component-preview {
+    transform: scale(0.93);   /* cap lands at 12 like water */
+  }
+  .components-grid .component-card:nth-child(3).is-expanded > .component-preview {
+    transform: scale(1);   /* MUST reset — else the button stays small
+                              through the morph and jumps at the swap */
+  }
+  .components-grid .component-card:nth-child(4) > .component-preview {
+    transform: scale(0.66);   /* bigger — user asked; cap lands at 12 like water */
+  }
+  .components-grid .component-card:nth-child(4).is-expanded > .component-preview {
+    transform: scale(1);   /* MUST reset — else the button stays small
+                              through the morph and jumps at the swap */
+  }
 }
 
 /* pen slider: slide text clears the head row (same alignment as the
@@ -1944,12 +3022,12 @@ body {
    center during the morph. Bottom-anchored scaling made the slider dip
    with the card's moving bottom edge ("goes down then comes up");
    center anchoring moves with the card's center — smooth, no dip. */
-@media (min-width: 769px) {
+@media (min-width: 1401px) {
   .components-grid .component-card:nth-child(2) > .component-preview {
-    transform: scale(0.45);
+    transform: scale(0.30);   /* bigger — user asked again */
     transform-origin: center;
     justify-content: center;
-    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .components-grid .component-card:nth-child(2).is-expanded > .component-preview {
     transform: scale(1);
@@ -1963,8 +3041,20 @@ body {
   }
 }
 
-/* Static preview shown while the card is small — the real component
-   only mounts (starts working) after the morph to full size. */
+/* preview padding reset (DESKTOP): the expanded card uses the base
+   22px padding; the small cards drop the bottom padding so the scaled
+   content centers cleanly in the same body space. */
+@media (min-width: 1401px) {
+  .components-grid .component-card:not(.is-expanded) > .component-preview,
+  .components-grid .component-card:nth-child(2):not(.is-expanded) > .component-preview {
+    padding-bottom: 0;
+  }
+}
+
+/* ============================================================
+   Static preview shown while the card is small — the real component
+   only mounts (starts working) after the morph to full size.
+   ============================================================ */
 .component-preview {
   flex: 1 1 auto;
   min-height: 0;
@@ -2019,7 +3109,7 @@ body {
   font-family: 'Inter', system-ui, sans-serif;
   font-size: 28px;
   font-weight: 600;
-  color: #f2f2f2;
+  color: #151515;   /* black text — visible on the off-white stage */
   letter-spacing: -0.5px;
 }
 
@@ -2032,8 +3122,8 @@ body {
 .wb-home-back {
   margin-top: 10px;
   border: none;
-  background: #f2f2f2;
-  color: #151515;
+  background: #151515;   /* black button */
+  color: #ffffff;         /* white text */
   font-family: 'Inter', system-ui, sans-serif;
   font-size: 14px;
   font-weight: 600;
@@ -2137,6 +3227,13 @@ body {
   user-select: none;
   -webkit-tap-highlight-color: transparent;
   outline: none;
+}
+
+/* static preview: drop the shadow so the visual bottom sits at the
+   same 9px gap as the other previews (the shadow bleeds ~5px into the
+   gap). The real component (expanded) keeps its shadow. */
+.component-preview .wb-water-button {
+  box-shadow: none;
 }
 
 .wb-pay-label,
@@ -2550,7 +3647,7 @@ body {
 }
 
 /* ============ COMPONENTS PAGE — MOBILE ============ */
-@media (max-width: 768px) {
+@media (max-width: 1400px) {
   .components-page {
     --page-radius: 24px;   /* mobile radius — shared with the expanded card */
     width: 100%;
@@ -2578,6 +3675,24 @@ body {
   .components-grid {
     grid-template-columns: 1fr;
     gap: 10px;
+    /* 4 cards don't fit the 517px page — scroll INSIDE the grid.
+       The scrollbar is hidden (clean look); the page rectangle itself
+       never scrolls. NOTE: the JS flips this to visible while a card
+       is morphing/expanded — the scrollport would clip the absolute
+       full-page card (overflow clips descendants even when their
+       containing block is outside). */
+    overflow-y: auto;
+    scrollbar-width: none;
+    /* the morphing card leaves/returns to flow — WITHOUT this, scroll
+       anchoring drifts the grid's scrollTop during the morph and the
+       card lands elsewhere at snap-back (the "suddenly goes up" bug) */
+    overflow-anchor: none;
+    /* gentle snap — a scroll lands on whole cards, so the movement
+       feels intentional, not like a bug */
+    scroll-snap-type: y proximity;
+  }
+  .components-grid::-webkit-scrollbar {
+    display: none;
   }
   /* mobile: explicit rows so the sibling never slides up into the
      morphing card's vacated row */
@@ -2593,15 +3708,32 @@ body {
     grid-column: 1;
     grid-row: 3;
   }
+  .components-grid .component-card:nth-child(4) {
+    grid-column: 1;
+    grid-row: 4;
+  }
   .component-card {
     padding: 12px 14px 16px;   /* breathing room at the bottom */
     gap: 8px;
     border-radius: 16px;
   }
-  /* ALL THREE cards unified at the same height — sized to FIT the
-     unified 517px page with no scrolling */
+  /* ALL FOUR cards unified at the same height — compressed so the
+     page fits 3 full cards + the 4th PEEKS with its header visible
+     (the unmistakable "there's more below" cue, no mask needed).
+     The grid scrolls (with snap) for the rest. */
   .components-grid .component-card {
-    min-height: 110px;
+    min-height: 96px;
+    scroll-snap-align: start;
+  }
+  /* previews render SMALLER on mobile (0.45 vs desktop 0.35/0.55) so
+     the compressed cards hold tiny previews — but the EXPANDED state
+     ALWAYS renders scale(1): the morphed component stays full-size,
+     identical to desktop (its fixed widths are unchanged below). */
+  .components-grid .component-card > .component-preview {
+    transform: scale(0.45);
+  }
+  .components-grid .component-card.is-expanded > .component-preview {
+    transform: scale(1);
   }
   /* EXACTNESS: the preview and the expanded card render the SAME NORMAL
      sizes — fixed widths that fit both the small card (305px content)
@@ -2642,14 +3774,23 @@ body {
     max-width: 303px;
     transform: none;
   }
+  /* pen preview: nudge the slider content slightly UP inside the small
+     card (it sat low/bottom-heavy) — the wrap's own transform is free
+     (the preview scale lives on the parent .component-preview). The
+     EXPANDED card is excluded — the real slider stays exactly centered.
+     The transition makes the nudge glide in/out with the morph instead
+     of popping at the class commit (close: 0 → −10px over 0.55s). */
+  .components-grid .component-card:nth-child(2) .ps-slider-wrap {
+    transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .components-grid .component-card:nth-child(2):not(.is-expanded) .ps-slider-wrap {
+    transform: translateY(-10px);
+  }
   /* work with me: normal size; STATIC in the preview (no hover, no
      click — it only works after the morph) */
   .component-card .wwm-button,
   .component-card.is-expanded .wwm-button {
     transform: none;
-  }
-  .component-preview .wwm-button {
-    pointer-events: none;   /* static preview — no hover, no click */
   }
   .component-card.is-expanded {
     border-radius: var(--page-radius, 24px);   /* match the page's 24px mobile radius */
@@ -2661,6 +3802,10 @@ body {
     font-size: 8px;
   }
   .component-eye {
+    width: 26px;
+    height: 26px;
+  }
+  .component-download {
     width: 26px;
     height: 26px;
   }
@@ -2687,5 +3832,329 @@ body {
   }
   .ps-slide-text-wrap {
     margin-bottom: -8px;
+  }
+}
+
+/* ============ AddToCartButton (scoped atc-) ============ */
+/* invisible 14px hover ring — layout stays identical (negative margin
+   cancels the padding), but hover triggers from 14px around the button */
+.atc-wrap {
+  display: inline-block;
+  padding: 14px;
+  margin: -14px;
+  border-radius: 30px;
+  cursor: pointer;
+}
+
+/* center the atc button in the EXPANDED card — the real component
+   mounts as a direct card child (align-items: stretch); margin: auto
+   centers it exactly like the other components (wwm's .wwm-button is
+   centered the same way). SYMMETRIC padding (14px all around — the
+   base) so the button itself centers: the previous padding-bottom: 0
+   left 14px top / 0 bottom, biasing the button ~7px low inside the
+   centered wrap. The preview (small state) keeps its own rule. */
+.component-card.is-expanded .atc-wrap {
+  /* centered — exactly like the other components (wwm's .wwm-button
+     is centered the same way). The button ends up centered in the
+     expanded card, matching water/pen/wwm. */
+  margin: auto;
+  padding: 14px;
+}
+.component-card > .component-preview .atc-wrap {
+  /* IDENTICAL to the expanded state (margin: auto; padding: 14px) —
+     the wrap's styles must NOT change at the class commit, or the
+     button jumps. The button is centered in the preview exactly where
+     the expanded button will be, so the morph is a pure box grow
+     around the center (like the other components) and the swap is
+     invisible. */
+  margin: auto;
+  padding: 14px;
+  /* the preview is STATIC — no hover, no click. The real component
+     only works after the eye-icon morph (same as wwm). */
+  pointer-events: none;
+}
+
+.atc-wrap:hover .atc-btn {
+  transform: translateY(-2px);
+  background: #26262a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.55),
+    0 2px 4px rgba(0, 0, 0, 0.25),
+    0 14px 34px -10px rgba(0, 0, 0, 0.4);
+}
+.atc-wrap:hover .atc-btn::after {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24),
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+.atc-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 30px;
+  border: none;
+  border-radius: 16px;
+  background: #1d1d1f; /* off-black — not #000 */
+  color: #fff;
+  font: 600 16px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  user-select: none;
+  overflow: hidden; /* the mask — clips the cart while it travels outside */
+
+  /* emboss: light bevel on top, dark bevel on bottom */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12), /* subtle edge line */
+    inset 0 -2px 4px rgba(0, 0, 0, 0.6),     /* dark emboss — bottom */
+    0 1px 2px rgba(0, 0, 0, 0.25),
+    0 8px 24px -8px rgba(0, 0, 0, 0.35);
+  transition:
+    transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.25s ease,
+    background 0.25s ease;
+}
+
+/* static preview: keep the FULL shadow (emboss + outer drop) so the
+   shadow doesn't suddenly appear when the component mounts at the
+   swap — the preview looks exactly like the real button, just smaller. */
+.component-preview .atc-btn {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.6),
+    0 1px 2px rgba(0, 0, 0, 0.25),
+    0 8px 24px -8px rgba(0, 0, 0, 0.35);
+}
+
+/* emboss highlight — soft sheen across the upper-middle, fading out
+   in all directions like light on a domed surface */
+.atc-btn::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  right: 6px;
+  height: 45%;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.22),
+    rgba(255, 255, 255, 0) 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    #000 25%,
+    #000 75%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    #000 25%,
+    #000 75%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+/* ---------- Morphing text (fixed width — button never resizes) ---------- */
+.atc-morph {
+  position: relative;
+  width: var(--label-w, 90px);
+  height: 18px; /* matches tallest content (18px check) — identical box for both texts */
+  display: grid;
+  place-items: center;
+}
+
+.atc-morph .atc-t1,
+.atc-morph .atc-t2 {
+  grid-area: 1/1;
+  white-space: nowrap;
+}
+.atc-morph .atc-t1 {
+  opacity: 1;
+  filter: blur(0);
+}
+.atc-morph .atc-t2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  filter: blur(7px);
+}
+
+/* checkmark — flex item inside the centered "Added!" text */
+.atc-morph .atc-check {
+  width: 18px;
+  height: 18px;
+  transform: scale(0) rotate(-25deg);
+  opacity: 0;
+}
+
+/* cart icon inside the button — Lucide "shopping-cart" (ISC, commercial-free),
+   mirrored to point left */
+.atc-cart {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.atc-cart svg {
+  width: 26px;
+  height: 26px;
+  display: block;
+}
+
+/* ============ PLAYER — MOBILE/TABLET (≤1400px) ============
+   The desktop player is tuned for the 1150px card — at 369px the
+   absolute positions collide (search row over the album art, lyrics
+   pill over shuffle/prev). Mobile gets its own compact layout:
+   smaller art, search+exit top-right clear of the art, transport
+   CENTERED at the bottom, lyrics pill above the transport row. */
+@media (max-width: 1400px) {
+  /* album art — EXACTLY the home photo tile's mobile geometry:
+     top 180px + translateY(-50%) (the base rule), left 5%, 96px,
+     4px border, 20px radius — so the photo→album morph is pixel-
+     identical (same size, same position, same frame) */
+  .player-art {
+    left: 5%;
+    top: 180px;
+    width: 96px;
+    height: 96px;
+    border-radius: 20px;
+    border-width: 4px;
+  }
+  /* search + exit — top-right, same row as the art (art ends ~102px,
+     row starts ~112px — no horizontal overlap) */
+  .player-top {
+    top: calc(38% + 10px);
+    right: 3%;
+    gap: 8px;
+  }
+  .player-search-btn {
+    padding: 6px 12px;
+  }
+  .player-search-label {
+    font-size: 11px;
+  }
+  .player-exit {
+    padding: 6px 14px;
+    font-size: 12px;
+  }
+  /* track name — CENTERED below the art (the right-of-art layout
+     looked off on tablet); full width, centered text */
+  .player-meta {
+    top: 50%;
+    left: 0;
+    right: 0;
+    padding: 0 5%;
+    align-items: center;
+    text-align: center;
+  }
+  .player-title {
+    font-size: 18px;
+  }
+  /* progress — full width below the meta */
+  .player-progress {
+    top: 63%;
+    left: 5%;
+    right: 5%;
+  }
+  /* transport — directly BELOW the progress line, centered (the
+     bottom-anchored row floated 100px below the line) */
+  .player-controls {
+    right: 50%;
+    transform: translateX(50%);
+    top: calc(66% + 30px);
+    bottom: auto;
+    gap: 8px;
+    padding-right: 0;   /* mobile: no volume at the row's edge */
+  }
+  /* bigger transport buttons on mobile */
+  .player-ctl {
+    width: 40px;
+    height: 40px;
+  }
+  .player-ctl-sm {
+    width: 34px;
+    height: 34px;
+  }
+  .player-play {
+    width: 52px;
+    height: 52px;
+  }
+  .player-ctl svg {
+    width: 20px;
+    height: 20px;
+  }
+  .player-ctl-sm svg {
+    width: 16px;
+    height: 16px;
+  }
+  .player-play svg {
+    width: 24px;
+    height: 24px;
+  }
+  /* volume — bottom-RIGHT of the card. Back near the bottom edge
+     (the 30% jump was way too high), nudged up just ~2% of the card
+     height from the original 18px spot. */
+  .player-vol {
+    position: absolute;
+    right: 5%;
+    bottom: 28px;
+  }
+  .player-vol-slider {
+    width: 70px;   /* a bit bigger */
+  }
+  /* lyrics pill — bottom-LEFT, same line as the volume slider */
+  .player-side {
+    left: 5%;
+    bottom: 18px;
+  }
+  .player-lyrics-btn {
+    padding: 6px 12px;
+    font-size: 11px;
+  }
+}
+
+/* ============ TABLET (769–1400px) — LAST, wins the cascade ============
+   The mobile layout is a PHONE-width column — stretched to a 1156px
+   tablet it becomes a wide slab (bio wraps awkwardly, button crowds
+   the bottom). Cap the card + nav at a phone-like width and center
+   them, so the mobile layout keeps its intended proportions. Placed
+   at the END of the file so it beats the base .components-page rule
+   (which would otherwise keep the full 1150px width). */
+@media (min-width: 769px) and (max-width: 1400px) {
+  .card,
+  .about-page,
+  .archive-page,
+  .contact-page,
+  .notfound-page,
+  .components-page {
+    width: min(430px, 100%);
+    margin-left: auto;
+    margin-right: auto;
+    /* SAME height for every page — the unified mobile height, so
+       about / archive / contact / components are identical
+       rectangles (the archive height:auto override is gone) */
+    height: min(680px, calc(100svh - 192px));
+  }
+  /* archive: if the toasts ever exceed the unified height, scroll
+     INSIDE the rectangle instead of clipping or growing — the page
+     stays the same size as about/contact */
+  .archive-list {
+    overflow-y: auto;
+  }
+  .nav-bar {
+    width: min(430px, 100%);
+    margin-left: auto;
+    margin-right: auto;
   }
 }
