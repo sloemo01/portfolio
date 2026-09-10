@@ -962,23 +962,36 @@ export default function App() {
   // applies to `body`, so the portaled day-slider + Spotify button scale
   // with everything else. Mobile/tablet size themselves with dvh already,
   // so this is desktop-only.
+  //
+  // WHY ARITHMETIC, NOT A DOM MEASUREMENT: measuring `#root.scrollHeight`
+  // here reads a value that the fit itself perturbs — `#root` carries
+  // `min-height: calc(100dvh / var(--fit))`, so at fit 0.7 it reports 1000
+  // instead of the true 860. The second run then measured its own output
+  // and cancelled the scaling (zoom landed at 0.999 and the composition
+  // still scrolled). Deriving the required height from the width is
+  // deterministic and idempotent — same input, same result, every resize.
   useLayoutEffect(() => {
     const html = document.documentElement
-    const root = document.getElementById('root')
-    if (!root) return
-    let raf = 0
+    // page chrome outside the card: 81 pad-top + 22 nav margin + 76 nav
+    // + 40 pad-bottom (see the desktop rules in styles.css)
+    const CHROME = 219
+    const CARD_ASPECT = 780 / 1400
     const fit = () => {
       if (!window.matchMedia('(min-width: 1401px)').matches) {
         html.style.removeProperty('--fit')
         document.body.classList.remove('is-scaled')
         return
       }
-      // measure the natural height with the scale reset
-      html.style.setProperty('--fit', '1')
-      const natural = root.scrollHeight
-      // 1px of headroom: scrollHeight rounds, and any overflow at all
-      // would produce a scrollbar behind the composition
-      const s = Math.min(1, (window.innerHeight - 1) / natural)
+      const card = document.querySelector('.card')
+      // .card is min(1150px, 90% of the padded root width). offsetWidth is
+      // layout px (unaffected by the zoom), so this reads the same value
+      // whatever --fit currently is.
+      const avail = window.innerWidth - 48 // #root's 24px side padding
+      const cardW =
+        card && card.offsetWidth ? card.offsetWidth : Math.min(1150, avail * 0.9)
+      const required = CHROME + cardW * CARD_ASPECT
+      // 1px of headroom: any overflow at all would show a scrollbar
+      const s = Math.min(1, (window.innerHeight - 1) / required)
       if (s < 0.999) {
         html.style.setProperty('--fit', String(s))
         document.body.classList.add('is-scaled')
@@ -987,18 +1000,17 @@ export default function App() {
         document.body.classList.remove('is-scaled')
       }
     }
-    const onResize = () => {
-      cancelAnimationFrame(raf)
-      raf = requestAnimationFrame(fit)
-    }
+    // No rAF here: requestAnimationFrame is paused in a background tab, so
+    // a resize while the tab is hidden would silently skip the fit (the
+    // layout would stay unscaled until the next visible resize). fit() is
+    // one query + arithmetic, so calling it directly is cheap.
     fit()
-    window.addEventListener('resize', onResize)
-    // fonts / the nav's blur-in animation can settle after mount
+    window.addEventListener('resize', fit)
+    // fonts can settle after mount and change the nav/metrics
     const t = setTimeout(fit, 700)
     return () => {
-      cancelAnimationFrame(raf)
       clearTimeout(t)
-      window.removeEventListener('resize', onResize)
+      window.removeEventListener('resize', fit)
     }
   }, [])
 
