@@ -51,7 +51,13 @@ body {
 .card {
   position: relative;
   container-type: inline-size;
-  width: min(1150px, 90%);
+  /* width scales the whole card (cqw), and on TALL windows 1150px is
+     the cap. On SHORT windows a 1150px card is 641px tall, which
+     pushes the nav below the fold (the composition must fit one
+     screen). So the width is also capped by the height left over
+     after the page chrome: 24px top + 40px bottom padding + 22px nav
+     margin + 76px nav = 162px. Card height = width × 780/1400. */
+  width: min(1150px, 90%, calc((100svh - 162px) * 1400 / 780));
   aspect-ratio: 1400 / 780;
   border-radius: clamp(20px, 3.14cqw, 44px);
   overflow: hidden;
@@ -2442,6 +2448,11 @@ body {
     top: 0;
     left: 50%;
     transform: translateX(-50%);
+    /* MATCH the card's height-aware width (identical 1400/780 aspect)
+       — otherwise on short windows the shrunk card would be narrower
+       than the page overlaying it, and the overlay would overflow the
+       composition. Same chrome constant: 162px. */
+    width: min(1150px, 90%, calc((100svh - 162px) * 1400 / 780));
   }
 }
 
