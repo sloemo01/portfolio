@@ -86,20 +86,21 @@ export function SpotifyProvider({ children }) {
       // vertically CENTER the button on the pill (the button is 34px,
       // the pill is shorter — top-aligning made it sit low)
       const btnH = 34
-      // ZOOM-SAFE: absolute (document origin) so it zooms with content;
-      // offset* properties are layout px on EVERY platform (zoom-stable)
-      // — no getBoundingClientRect, no visualViewport scale math.
+      const btnW = 34
+      // Derive from the pill's own offset* values — same containing block
+      // (body), same coordinate space, so this stays exact under the
+      // desktop composition zoom.
       let top = 0
       let left = 0
       let node = pill
-      while (node) {
+      while (node && node !== document.body) {
         top += node.offsetTop
         left += node.offsetLeft
         node = node.offsetParent
       }
       setBtnPos({
         top: top + (pill.offsetHeight - btnH) / 2,
-        right: document.documentElement.clientWidth - left + 10,
+        left: left - 10 - btnW,
       })
     }
     const setup = () => {
@@ -112,10 +113,14 @@ export function SpotifyProvider({ children }) {
       // home card too, so the button follows the pill wherever it lands
       const card = document.querySelector('.card')
       if (card) ro.observe(card)
-      mo = new MutationObserver(() =>
+      mo = new MutationObserver(() => {
         setBlurred(pill.classList.contains('is-blurred'))
-      )
-      mo.observe(pill, { attributes: true, attributeFilter: ['class'] })
+        // the pill's inline POSITION changes too (state-driven) — follow
+        // it, otherwise the button keeps a stale spot until the next
+        // resize (pill repositions and the button doesn't)
+        place()
+      })
+      mo.observe(pill, { attributes: true, attributeFilter: ['class', 'style'] })
       setBlurred(pill.classList.contains('is-blurred'))
       place()
       return true
@@ -695,8 +700,8 @@ export function SpotifyProvider({ children }) {
           className={`spotify-btn${blurred ? ' is-blurred' : ''}${status === 'ready' ? ' is-on' : ''}`}
           style={
             btnPos
-              ? { position: 'absolute', top: btnPos.top, right: btnPos.right }
-              : { position: 'absolute', top: -100, right: 10, opacity: 0 }
+              ? { position: 'absolute', top: btnPos.top, left: btnPos.left }
+              : { position: 'absolute', top: -100, left: 10, opacity: 0 }
           }
           onClick={handleClick}
           title={status === 'ready' ? (playing ? 'Pause' : 'Play') : 'Connect Spotify'}

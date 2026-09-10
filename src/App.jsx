@@ -926,6 +926,53 @@ export default function App() {
     }
   }, [placeGlint])
 
+  // DESKTOP FIT — scale the whole composition so it always fits one screen.
+  // The pages are effectively fixed-size (their clamps bottom out), so the
+  // card cannot be squashed; a uniform `zoom` keeps every proportion. The
+  // scale lives in the --fit custom property (consumed in styles.css) and
+  // applies to `body`, so the portaled day-slider + Spotify button scale
+  // with everything else. Mobile/tablet size themselves with dvh already,
+  // so this is desktop-only.
+  useLayoutEffect(() => {
+    const html = document.documentElement
+    const root = document.getElementById('root')
+    if (!root) return
+    let raf = 0
+    const fit = () => {
+      if (!window.matchMedia('(min-width: 1401px)').matches) {
+        html.style.removeProperty('--fit')
+        document.body.classList.remove('is-scaled')
+        return
+      }
+      // measure the natural height with the scale reset
+      html.style.setProperty('--fit', '1')
+      const natural = root.scrollHeight
+      // 1px of headroom: scrollHeight rounds, and any overflow at all
+      // would produce a scrollbar behind the composition
+      const s = Math.min(1, (window.innerHeight - 1) / natural)
+      if (s < 0.999) {
+        html.style.setProperty('--fit', String(s))
+        document.body.classList.add('is-scaled')
+      } else {
+        html.style.removeProperty('--fit')
+        document.body.classList.remove('is-scaled')
+      }
+    }
+    const onResize = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(fit)
+    }
+    fit()
+    window.addEventListener('resize', onResize)
+    // fonts / the nav's blur-in animation can settle after mount
+    const t = setTimeout(fit, 700)
+    return () => {
+      cancelAnimationFrame(raf)
+      clearTimeout(t)
+      window.removeEventListener('resize', onResize)
+    }
+  }, [])
+
   return (
     <SpotifyProvider>
       <div className="page">

@@ -57,6 +57,30 @@ body {
   }
 }
 
+/* DESKTOP: uniform composition scale so the whole thing always fits one
+   screen. The page content is effectively FIXED size (the type/stack
+   clamps bottom out), so the composition cannot be squashed by resizing
+   the card — shrinking the card just clips the pages. Scaling the whole
+   subtree with `zoom` keeps every proportion identical (type, gaps, the
+   floating pill/button) at any window height. --fit is set by JS in
+   App.jsx: min(1, viewportHeight / naturalHeight). */
+@media (min-width: 1401px) {
+  body {
+    position: relative;   /* containing block for the portaled pill + button */
+    zoom: var(--fit, 1);
+  }
+  #root {
+    /* zoom scales rendered px, so the viewport-height floor must be
+       divided by it to still fill the screen visually */
+    min-height: calc(100dvh / var(--fit, 1));
+  }
+  /* once scaled, the composition fits — nothing left to scroll, and any
+     sub-pixel rounding must not produce a scrollbar */
+  body.is-scaled {
+    overflow: hidden;
+  }
+}
+
 /* ============ CARD ============
    The card is a CONTAINER: every internal size uses cqw units
    (1cqw = 1% of the card's own width), so the whole card scales

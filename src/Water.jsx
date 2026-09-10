@@ -601,30 +601,31 @@ export default function Water({ hidden = false }) {
       // depend on the window height (11px short windows, 35px tall ones)
       const gap = mobile ? 12 : 16
       const minTop = mobile ? 12 : 28
-      const pillH = pillRef.current?.offsetHeight || (mobile ? 28 : 37)
-      // ZOOM-SAFE placement: the pill is absolutely positioned (portaled
-      // to body → initial containing block = document origin), so it
-      // zooms WITH the content — fixed elements stay at the layout
-      // viewport and drift apart on pinch-zoom. All measurements are
-      // offset* (layout px on EVERY platform, zoom-stable) — no
-      // getBoundingClientRect, no visualViewport scale math.
+      const pill = pillRef.current
+      const pillH = pill?.offsetHeight || (mobile ? 28 : 37)
+      const pillW = pill?.offsetWidth || 0
+      // Placement is pure LAYOUT math in the pill's own containing-block
+      // space (body): offsetTop/offsetLeft/offsetWidth only. No
+      // getBoundingClientRect and — importantly — no viewport width: the
+      // desktop composition is scaled with `zoom`, so viewport px and
+      // zoomed px are different spaces and mixing them misplaces the pill.
       let top = 0
       let left = 0
       let node = card
-      while (node) {
+      while (node && node !== document.body) {
         top += node.offsetTop
         left += node.offsetLeft
         node = node.offsetParent
       }
       const next = {
         top: Math.max(minTop, top - pillH - gap),
-        right: document.documentElement.clientWidth - (left + card.offsetWidth) + rightPad,
+        left: left + card.offsetWidth - rightPad - pillW,
       }
       // only touch React state when the position actually changed — otherwise
       // the style re-render lands in the same commit as the is-blurred class
       // change and iOS Safari skips the transition (no blur-out)
       const prev = pillPosRef.current
-      if (!prev || prev.top !== next.top || prev.right !== next.right) {
+      if (!prev || prev.top !== next.top || prev.left !== next.left) {
         pillPosRef.current = next
         setPillPos(next)
       }
@@ -648,7 +649,7 @@ export default function Water({ hidden = false }) {
     <div
       ref={pillRef}
       className={`day-slider${hidden ? ' is-blurred' : ''}`}
-      style={pillPos ? { position: 'absolute', top: pillPos.top, right: pillPos.right } : { position: 'absolute', top: -100, right: 10, opacity: 0 }}
+      style={pillPos ? { position: 'absolute', top: pillPos.top, left: pillPos.left } : { position: 'absolute', top: -100, left: 10, opacity: 0 }}
     >
       <button
         className="day-live"
