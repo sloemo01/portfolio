@@ -248,8 +248,13 @@ export default function PlayerOverlay() {
       if (!btn || !bar) return
       const b = btn.getBoundingClientRect()
       const t = bar.getBoundingClientRect()
-      const dx = t.left - b.left
-      const dy = t.top - b.top
+      // The button's translate is applied INSIDE the same subtree that the
+      // desktop composition zoom scales, so the deltas must be layout px:
+      // rects are zoomed px, so divide them back. (The scale factors are
+      // ratios of two rects in the same space — zoom-invariant.)
+      const z = parseFloat(getComputedStyle(document.body).zoom) || 1
+      const dx = (t.left - b.left) / z
+      const dy = (t.top - b.top) / z
       const sx = t.width / b.width
       const sy = t.height / b.height
       btn.style.transition =

@@ -12,6 +12,26 @@ import { downloadComponent } from './components/downloads.js'
 import { SpotifyProvider, useSpotify } from './SpotifyPlayer.jsx'
 import PlayerOverlay from './PlayerOverlay.jsx'
 
+// `getBoundingClientRect()` returns DEVICE px, but the desktop composition
+// scales `body` with `zoom: var(--fit)`. Any value we write back as an
+// inline CSS px is consumed INSIDE that same scaled subtree, so it would
+// be scaled a second time (the expanded card lands smaller than the page
+// rectangle). Normalize rects to LAYOUT px by dividing the zoom out.
+const zoomNow = () => {
+  if (typeof window === 'undefined') return 1
+  return parseFloat(getComputedStyle(document.body).zoom) || 1
+}
+const rect = (el) => {
+  const r = el.getBoundingClientRect()
+  const z = zoomNow()
+  return {
+    top: r.top / z,
+    left: r.left / z,
+    width: r.width / z,
+    height: r.height / z,
+  }
+}
+
 const NAV_ITEMS = [
   { icon: Home, label: 'home' },
   { icon: User, label: 'about' },
@@ -406,11 +426,11 @@ function ComponentsPage() {
       grid.dataset.snapType = grid.style.scrollSnapType || ''
       grid.style.scrollSnapType = 'none'
     }
-    const from = card.getBoundingClientRect()
-    const to = page.getBoundingClientRect()
+    const from = rect(card)
+    const to = rect(page)
     origRects.current[key] = from
     // keep the grid's height stable while the card leaves flow
-    grid.style.minHeight = `${grid.getBoundingClientRect().height}px`
+    grid.style.minHeight = `${rect(grid).height}px`
     // pin the grid rows so the siblings never move while the morphing
     // card leaves flow (auto rows collapse / stretch — the "blink down"
     // jump). Mobile: 4 single-column rows. Desktop: 2 rows (row 1 holds
@@ -418,17 +438,17 @@ function ComponentsPage() {
     if (window.matchMedia('(max-width: 1400px)').matches) {
       const rows = ['water', 'pen', 'wwm', 'atc'].map((k) => {
         const el = cardRefs.current[k]
-        return el ? `${el.getBoundingClientRect().height}px` : 'auto'
+        return el ? `${rect(el).height}px` : 'auto'
       })
       grid.style.gridTemplateRows = rows.join(' ')
     } else {
       const h1 = Math.max(
-        cardRefs.current.water?.getBoundingClientRect().height ?? 0,
-        cardRefs.current.pen?.getBoundingClientRect().height ?? 0
+        cardRefs.current.water ? rect(cardRefs.current.water).height : 0,
+        cardRefs.current.pen ? rect(cardRefs.current.pen).height : 0
       )
       const h2 = Math.max(
-        cardRefs.current.wwm?.getBoundingClientRect().height ?? 0,
-        cardRefs.current.atc?.getBoundingClientRect().height ?? 0
+        cardRefs.current.wwm ? rect(cardRefs.current.wwm).height : 0,
+        cardRefs.current.atc ? rect(cardRefs.current.atc).height : 0
       )
       grid.style.gridTemplateRows = `${h1}px ${h2}px`
     }
@@ -470,7 +490,7 @@ function ComponentsPage() {
     const orig = origRects.current[key]
     if (!card || !grid || !orig) return
     const page = pageRef.current
-    const to = page ? page.getBoundingClientRect() : { top: 0, left: 0 }
+    const to = page ? rect(page) : { top: 0, left: 0 }
     // swap the real component for the preview FIRST, while the card is
     // still expanded — the preview mounts at scale(1), centered, exactly
     // where the component was (invisible swap, mirrors open).
