@@ -869,7 +869,11 @@ export default function App() {
     const p = parseHash()
     return p === '404' ? 0 : p // 404 shows via route; page state stays home
   })
-  const [route, setRoute] = useState(parseHash)
+  const [route, setRoute] = useState(() => {
+    // offline boot (no wifi, reloaded) → the custom 404 page
+    if (!navigator.onLine) return '404'
+    return parseHash()
+  })
   const navRef = useRef(null)
   const itemRefs = useRef([])
   const [glint, setGlint] = useState({ left: 0, width: 0 })

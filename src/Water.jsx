@@ -608,7 +608,7 @@ export default function Water({ hidden = false }) {
       const minTop = mobile ? 12 : 28
       const pillH = pillRef.current?.getBoundingClientRect().height || (mobile ? 28 : 37)
       // clamp so the pill never goes off-screen above the viewport
-      const next = { top: Math.max(minTop, r.top - pillH - gap), right: window.innerWidth - r.right + rightPad }
+      const next = { top: Math.max(minTop, r.top - pillH - gap), right: document.documentElement.clientWidth - r.right + rightPad }
       // only touch React state when the position actually changed — otherwise
       // the style re-render lands in the same commit as the is-blurred class
       // change and iOS Safari skips the transition (no blur-out)

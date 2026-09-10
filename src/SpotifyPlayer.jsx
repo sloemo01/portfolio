@@ -92,7 +92,7 @@ export function SpotifyProvider({ children }) {
       const btnH = 34
       setBtnPos({
         top: r.top + (r.height - btnH) / 2,
-        right: window.innerWidth - r.left + 10,
+        right: document.documentElement.clientWidth - r.left + 10,
       })
     }
     const setup = () => {

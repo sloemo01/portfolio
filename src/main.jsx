@@ -13,3 +13,11 @@ if (rootElement) {
 } else {
   console.error('Root element not found')
 }
+
+// offline support: cache the app shell so a reload with no wifi still
+// boots the app (which then shows the custom 404 page)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {})
+  })
+}
