@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Home, User, Component, Archive, Mail, Eye, X, Download } from 'lucide-react'
 import photo from './assets/photo.png'
+import procreateSvg from './assets/procreate.svg'
 import Water from './Water.jsx'
 import WaterButton, { buttonSvgUri } from './components/WaterButton.jsx'
 import PenSlider, { PenIcon, TrackChevrons, SlideToDesign } from './components/PenSlider.jsx'
@@ -256,7 +257,7 @@ const TOOLS = [
   { name: 'figma', src: 'https://cdn.jsdelivr.net/gh/devicons/devicon/icons/figma/figma-original.svg' },
   { name: 'photoshop', src: 'https://cdn.jsdelivr.net/gh/devicons/devicon/icons/photoshop/photoshop-plain.svg' },
   { name: 'illustrator', src: 'https://cdn.jsdelivr.net/gh/devicons/devicon/icons/illustrator/illustrator-plain.svg' },
-  { name: 'procreate', src: '/src/assets/procreate.svg' },
+  { name: 'procreate', src: procreateSvg },
   { name: 'blender', src: 'https://cdn.jsdelivr.net/gh/devicons/devicon/icons/blender/blender-original.svg' },
   { name: 'vs code', src: 'https://cdn.jsdelivr.net/gh/devicons/devicon/icons/vscode/vscode-original.svg' },
   { name: 'hermes agent', src: 'https://api.iconify.design/thesvg:nousresearch-hermes.svg' },
