@@ -9,8 +9,10 @@ import { createPortal } from 'react-dom'
 const CLIENT_ID = '9a350fbe7fb645f5a041e90d47ca394a'
 // Spotify ONLY accepts http://localhost / http://127.0.0.1 (or https)
 // as redirect URIs — a LAN IP is always rejected as "Insecure". The
-// dashboard has http://127.0.0.1:5173 registered for this app.
-const REDIRECT = 'http://127.0.0.1:5173'
+// dashboard has http://127.0.0.1:5173, http://localhost:5173 and
+// https://sloemo-portfolio.vercel.app registered for this app.
+// Use the CURRENT origin so the flow works on localhost AND Vercel.
+const REDIRECT = window.location.origin
 const SCOPES =
   'streaming user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read playlist-read-private user-read-recently-played'
 // default track for the "press play" start state (Heat Waves — Glass Animals)
