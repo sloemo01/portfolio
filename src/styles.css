@@ -44,6 +44,19 @@ body {
   padding-bottom: 40px;
 }
 
+/* DESKTOP: reserve the floating-controls zone above the card. The
+   day-slider pill (37px) + the Spotify button (34px) sit above the
+   card with a 16px gap, clamped to at least 28px from the top edge —
+   28 + 37 + 16 = 81px. Without this floor, a short window lets the
+   card's top reach y=24 while the pill still renders at y=28, so the
+   slider and Spotify button land INSIDE the card (over the WebGL
+   banner). Mobile/tablet already reserves 84px via the 1400px block. */
+@media (min-width: 1401px) {
+  #root {
+    padding-top: 81px;
+  }
+}
+
 /* ============ CARD ============
    The card is a CONTAINER: every internal size uses cqw units
    (1cqw = 1% of the card's own width), so the whole card scales
@@ -51,13 +64,7 @@ body {
 .card {
   position: relative;
   container-type: inline-size;
-  /* width scales the whole card (cqw), and on TALL windows 1150px is
-     the cap. On SHORT windows a 1150px card is 641px tall, which
-     pushes the nav below the fold (the composition must fit one
-     screen). So the width is also capped by the height left over
-     after the page chrome: 24px top + 40px bottom padding + 22px nav
-     margin + 76px nav = 162px. Card height = width × 780/1400. */
-  width: min(1150px, 90%, calc((100svh - 162px) * 1400 / 780));
+  width: min(1150px, 90%);
   aspect-ratio: 1400 / 780;
   border-radius: clamp(20px, 3.14cqw, 44px);
   overflow: hidden;
@@ -2448,11 +2455,6 @@ body {
     top: 0;
     left: 50%;
     transform: translateX(-50%);
-    /* MATCH the card's height-aware width (identical 1400/780 aspect)
-       — otherwise on short windows the shrunk card would be narrower
-       than the page overlaying it, and the overlay would overflow the
-       composition. Same chrome constant: 162px. */
-    width: min(1150px, 90%, calc((100svh - 162px) * 1400 / 780));
   }
 }
 
