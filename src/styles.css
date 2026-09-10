@@ -2555,29 +2555,36 @@ body {
     margin: 0;
   }
   .about-stack {
-    gap: 10px;
+    gap: 8px;   /* tighter — frees bottom space */
   }
   .about-stack h3,
   .lang-stack h3 {
-    font-size: 12px;
+    font-size: 11px;
   }
   .about-tools {
     grid-template-columns: repeat(4, 1fr);   /* 7 tool tiles wrap 4+3 */
-    gap: 6px;
-  }
-  .tool-icon {
-    width: 32px;
-    height: 32px;
-  }
-  .lang-buttons {
     gap: 5px;
   }
+  .tool-icon {
+    width: 28px;
+    height: 28px;
+  }
+  .tool-tile {
+    gap: 3px;
+  }
+  .tool-tile span:last-child {
+    font-size: 8px;
+  }
+  .lang-buttons {
+    gap: 4px;
+  }
   .lang-btn {
-    font-size: 9px;
-    padding: 4px 10px;
+    font-size: 8.5px;
+    padding: 3px 8px;
   }
   .lang-stack {
-    gap: 10px;   /* matches the app stack's mobile gap */
+    gap: 8px;   /* matches the app stack's mobile gap */
+    padding-top: 6px;
   }
   .about-stats {
     display: none;   /* stats row was removed from content; keep hidden on mobile too */
