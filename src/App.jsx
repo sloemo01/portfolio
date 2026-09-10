@@ -906,13 +906,22 @@ export default function App() {
     const nav = navRef.current
     const item = itemRefs.current[active]
     if (!nav || !item) return
-    const nr = nav.getBoundingClientRect()
-    const ir = item.getBoundingClientRect()
     const mobile = window.matchMedia('(max-width: 1400px)').matches
     const inset = mobile ? 0 : 3
+    // LAYOUT-space measurement (offsetLeft/offsetWidth summed up to the
+    // nav bar). The glint is a child of .nav-bar and is scaled by the
+    // desktop composition zoom, so it must be given LAYOUT px:
+    // getBoundingClientRect() returns zoomed px, which render a second
+    // time too small/misaligned once re-applied as CSS px.
+    let left = 0
+    let node = item
+    while (node && node !== nav) {
+      left += node.offsetLeft
+      node = node.offsetParent
+    }
     setGlint({
-      left: ir.left - nr.left + inset,
-      width: ir.width - inset * 2,
+      left: left + inset,
+      width: item.offsetWidth - inset * 2,
     })
   }, [active])
 
