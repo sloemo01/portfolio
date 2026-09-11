@@ -65,6 +65,51 @@ body {
    floating pill/button) at any window height. --fit is set by JS in
    App.jsx: min(1, viewportHeight / naturalHeight). */
 @media (min-width: 1401px) {
+  /* DESKTOP player bottom band: lyrics (left) · transport (center) ·
+     volume (right), all vertically centered on one line. The transport
+     therefore sits on the CARD's axis — the two 1fr side columns are
+     equal, so the middle column is centered regardless of how wide the
+     lyrics pill or the volume slider are. Columns are assigned
+     EXPLICITLY: DOM order is controls, volume, lyrics, so auto-placement
+     would drop the transport into column 1 and nothing would center.
+     Every dimension is cqw/clamp, so the band scales with the card — and
+     the card scales as one unit under the composition zoom. */
+  .player-bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    /* same offset the transport row used, so the whole band sits exactly
+       where the controls used to */
+    bottom: clamp(30px, 4cqw, 55px);
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    padding: 0 clamp(44px, 6cqw, 88px);
+    z-index: 1;
+  }
+  /* Every child is pinned to row 1. Without this, grid auto-placement is
+     SPARSE: DOM order is controls(col2) → volume(col3) → lyrics(col1),
+     and by the time the cursor reaches lyrics it has already passed
+     column 1 — so lyrics was pushed to a SECOND row (band grew to 86px,
+     lyrics 43px below the others). */
+  .player-bottom .player-side {
+    grid-row: 1;
+    grid-column: 1;
+    justify-self: start;
+    position: static;
+  }
+  .player-bottom .player-controls {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: center;
+  }
+  .player-bottom .player-vol {
+    grid-row: 1;
+    grid-column: 3;
+    justify-self: end;
+    position: static;
+  }
+
   body {
     position: relative;   /* containing block for the portaled pill + button */
     zoom: var(--fit, 1);
@@ -1011,17 +1056,14 @@ body {
   font-size: clamp(9px, 0.8cqw, 11px);
   color: #5c5851;
 }
-/* controls — the work-with-me spot, bottom right */
+/* controls — the transport cluster (shuffle · prev · play · next ·
+   repeat). Centered on the CARD's axis on desktop, where the band below
+   gives it the middle grid column; mobile positions it absolutely and
+   centers it under the progress line. */
 .player-controls {
-  position: absolute;
-  right: clamp(44px, 6cqw, 88px);
-  bottom: clamp(30px, 4cqw, 55px);
   display: flex;
   align-items: center;
   gap: clamp(10px, 1.2cqw, 16px);
-  /* room for the volume slider at the row's right edge (it lives
-     outside the row now) */
-  padding-right: clamp(80px, 9cqw, 120px);
   z-index: 1;
 }
 .player-ctl {
@@ -4113,13 +4155,22 @@ body {
   }
   /* transport — directly BELOW the progress line, centered (the
      bottom-anchored row floated 100px below the line) */
+  /* mobile: the desktop bottom band disappears (display: contents) and
+     the three items go back to their own absolute placement */
+  .player-bottom {
+    display: contents;
+  }
   .player-controls {
+    position: absolute;
     right: 50%;
     transform: translateX(50%);
     top: calc(66% + 30px);
     bottom: auto;
     gap: 8px;
     padding-right: 0;   /* mobile: no volume at the row's edge */
+  }
+  .player-side {
+    position: absolute;
   }
   /* bigger transport buttons on mobile */
   .player-ctl {

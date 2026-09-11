@@ -346,6 +346,13 @@ export default function PlayerOverlay() {
             </div>
           </div>
 
+          {/* bottom band — lyrics (left) · transport (CENTER) · volume
+              (right). One grid row so all three sit on the same center
+              line and the transport is centered in the card regardless
+              of how wide the side items are. Desktop only: mobile turns
+              this into `display: contents` so the three keep their own
+              absolute positioning there. */}
+          <div className="player-bottom">
           <div className="player-controls">
             <button
               type="button"
@@ -446,6 +453,7 @@ export default function PlayerOverlay() {
               </svg>
               lyrics
             </button>
+          </div>
           </div>
         </>
       ) : (
