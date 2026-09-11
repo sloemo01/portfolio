@@ -1018,13 +1018,14 @@ export default function App() {
   // Vercel Analytics labels — one clean route per page so the dashboard
   // breaks this SPA down by page instead of lumping everything under "/".
   // Normalized (not the raw hash) so a junk hash doesn't create
-  // high-cardinality rows; the 404 gets its own bucket.
+  // high-cardinality rows; the 404 gets its own bucket. Path mirrors the
+  // route: the dashboard's Pages table renders the path URL-encoded, so
+  // passing "/#about" would show up as "/%23about".
   const analyticsName =
     route === '404'
       ? '404'
       : Object.keys(ROUTES).find((k) => ROUTES[k] === active) || 'home'
   const analyticsRoute = `/${analyticsName}`
-  const analyticsPath = `/${window.location.hash || '#home'}`
 
   return (
     <SpotifyProvider>
@@ -1076,7 +1077,7 @@ export default function App() {
           auto-tracking off (the package does this itself when `route` is
           defined) and `route`/`path` are reported explicitly on every
           change, so each page is measurable on its own. */}
-      <Analytics route={analyticsRoute} path={analyticsPath} />
+      <Analytics route={analyticsRoute} path={analyticsRoute} />
     </SpotifyProvider>
   )
 }
