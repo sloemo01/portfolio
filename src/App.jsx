@@ -12,6 +12,7 @@ import { downloadComponent } from './components/downloads.js'
 import { SpotifyProvider, useSpotify } from './SpotifyPlayer.jsx'
 import PlayerOverlay from './PlayerOverlay.jsx'
 import { Analytics } from '@vercel/analytics/react'
+import { SpeedInsights } from '@vercel/speed-insights/react'
 
 // `getBoundingClientRect()` returns DEVICE px, but the desktop composition
 // scales `body` with `zoom: var(--fit)`. Any value we write back as an
@@ -1078,6 +1079,12 @@ export default function App() {
           defined) and `route`/`path` are reported explicitly on every
           change, so each page is measurable on its own. */}
       <Analytics route={analyticsRoute} path={analyticsRoute} />
+      {/* Speed Insights needs the same `route` for the same reason: its script
+          only auto-tracks pushState/popstate, so a hash change is invisible to
+          it and every page would collapse into one path in the performance
+          breakdown. The hash route is passed explicitly so the breakdown keeps
+          the five pages separate. */}
+      <SpeedInsights route={analyticsRoute} />
     </SpotifyProvider>
   )
 }
