@@ -124,8 +124,9 @@ export default function WorkWithMeButton({ static: isStatic = false }) {
         shake.current += (dtSpin / 1000) * DIZZY.SHAKE_SPEED
         const off = eyeOffsets(d, spin.current, dir.current)
         // the OVALS rattle left-right, damping with the same dizzy value,
-        // so it shakes and then goes back to normal on its own
-        if (d > 0.001) {
+        // so it shakes and then goes back to normal on its own. Gate at 2%
+        // so a tap (dizzy ~0.003) never touches the DOM.
+        if (d > 0.02) {
           const sx = `translateX(${ovalShake(d, shake.current)}px)`
           if (ovalL.current) ovalL.current.style.transform = sx
           if (ovalR.current) ovalR.current.style.transform = sx

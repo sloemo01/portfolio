@@ -46,6 +46,80 @@ test('a shake banks real energy', () => {
   assert.ok(banked > 0.5, `shake should bank energy, got ${banked}`)
 })
 
+// --- the reported complaint: small movements must do NOTHING ---
+
+// Simulate a realistic accelerometer trace through the REAL pipeline
+// (including decay), so the number is the dizzy level the user would see.
+function simulate(fn, frames = 180) {
+  let st = {}
+  let e = 0
+  let peak = 0
+  for (let i = 0; i < frames; i++) {
+    st = stepGravity(st, fn(i / 60, i))
+    peak = Math.max(peak, st.jerk)
+    e = Math.min(DIZZY.MAX, e + energyFromJerk(st.jerk, DIZZY.FLOOR, DIZZY.GAIN))
+    e = decayEnergy(e, 16.67)
+  }
+  return { peak, dizzy: dizzyFrom(e) }
+}
+
+test('GENTLE handling does not trigger it (reported from the phone)', () => {
+  // holding the phone and shifting it slightly: hand motion around 3Hz
+  // with a couple of m/s² of amplitude.
+  const r = simulate((t) => ({
+    x: Math.sin(t * 3 * 2 * Math.PI) * 2.5,
+    y: 9.81 + Math.cos(t * 3 * 2 * Math.PI * 0.7) * 1.5,
+    z: Math.sin(t * 3 * 2 * Math.PI * 1.3) * 1.0,
+  }))
+  assert.equal(r.dizzy, 0, `gentle handling must stay silent (peak jerk ${r.peak.toFixed(2)})`)
+})
+
+test('WALKING while reading does not trigger it', () => {
+  // footstep impacts: sharp 4 m/s² spikes twice a second on top of gravity
+  const r = simulate((t) => {
+    const step = Math.pow(Math.abs(Math.sin(t * 2 * Math.PI)), 12) * 4
+    return { x: step * 0.6, y: 9.81 + step, z: step * 0.4 }
+  })
+  assert.equal(r.dizzy, 0, `walking must stay silent (peak jerk ${r.peak.toFixed(2)})`)
+})
+
+test('a tap / brisk nudge is imperceptible', () => {
+  // a sharp step (putting the phone down, tapping it) does produce a small
+  // transient — dizzy ~0.003, which is a 0.01px offset. Not literally
+  // zero, but nothing a human can see.
+  const r = simulate((t, i) =>
+    i < 12 ? { x: 0, y: 9.81 + 6, z: 0 } : { x: 0, y: 9.81, z: 0 }, 90)
+  assert.ok(r.dizzy < 0.05,
+    `a tap must stay imperceptible (dizzy ${r.dizzy.toFixed(4)}, peak jerk ${r.peak.toFixed(2)})`)
+})
+
+test('the boundary: a light shake is silent, a real shake triggers', () => {
+  const light = simulate((t) => ({        // ~1g at 4Hz
+    x: Math.sin(t * 4 * 2 * Math.PI) * 9,
+    y: 9.81 + Math.cos(t * 4 * 2 * Math.PI) * 9,
+    z: 0,
+  }))
+  const real = simulate((t) => ({         // ~1.5g at 4Hz
+    x: Math.sin(t * 4 * 2 * Math.PI) * 15,
+    y: 9.81 + Math.cos(t * 4 * 2 * Math.PI) * 15,
+    z: 0,
+  }))
+  assert.equal(light.dizzy, 0,
+    `a light shake should stay silent (peak ${light.peak.toFixed(2)} vs floor ${DIZZY.FLOOR})`)
+  assert.ok(real.dizzy > 0.5,
+    `a real shake should trigger properly (peak ${real.peak.toFixed(2)}, dizzy ${real.dizzy.toFixed(2)})`)
+})
+
+test('a deliberate SHAKE clears the floor with headroom', () => {
+  const r = simulate((t) => ({
+    x: Math.sin(t * 5 * 2 * Math.PI) * 25,
+    y: 9.81 + Math.cos(t * 5 * 2 * Math.PI) * 25,
+    z: 0,
+  }))
+  assert.ok(r.peak > DIZZY.FLOOR * 2,
+    `a shake must clear the floor with headroom (peak ${r.peak.toFixed(2)} vs floor ${DIZZY.FLOOR})`)
+})
+
 test('energy converges to a dizzy level, then decays back to nothing', () => {
   let st = {}
   let energy = 0

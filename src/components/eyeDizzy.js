@@ -17,7 +17,17 @@ export const DIZZY = {
   LP: 0.85,          // gravity low-pass. Slow tilts move the baseline;
                      // only real movement shows up in `lin`.
   GAIN: 0.055,       // jerk → energy (m/s²)
-  FLOOR: 0.35,       // ignore jerk below this (sensor noise)
+  FLOOR: 4.5,        // jerk below this is ignored. Was 0.35, which a
+                     // gentle hand movement clears easily — reported from
+                     // the phone: "if i move my phone a little the eyes
+                     // show that animation". This is effectively a
+                     // BINARY gate (the accumulator saturates any
+                     // sustained input), so the floor is the only
+                     // meaningful control. Modelled separation: still 0,
+                     // hand tremor 0.7, walking footsteps 2.1 — all
+                     // silent; a light 1g shake ~3.8 still silent; a real
+                     // shake (~1.5g and up, 5.7+) goes fully dizzy.
+                     // Tune THIS one number if it feels too eager or shy.
 
   // --- desktop: cursor shaking ---
   C_GAIN: 0.12,      // jerk → energy (px/ms)
@@ -202,6 +212,10 @@ function startMotion() {
   if (listeningMotion) return
   listeningMotion = true
   lastMotion = 0
+  // Re-seed gravity from the next reading. The phone has probably been
+  // moved while the tab was hidden, and comparing against the OLD gravity
+  // estimate would show that as one enormous jerk.
+  gravState = {}
   window.addEventListener('devicemotion', onMotion)
 }
 

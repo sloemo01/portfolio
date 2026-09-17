@@ -158,7 +158,10 @@ function FollowEyes() {
         // value, so it shakes and then goes back to normal on its own.
         // At rest the transform is CLEARED entirely (not left at 0px) so
         // a settled page carries no extra compositing layers.
-        if (d > 0.001) {
+        // Gate at 2% rather than 0.1%: a sharp tap or setting the phone
+        // down produces a dizzy of ~0.003, which is a 0.01px offset. No
+        // point writing transforms to the DOM for that.
+        if (d > 0.02) {
           const sx = `translateX(${ovalShake(d, shake.current)}px)`
           if (ovalL.current) ovalL.current.style.transform = sx
           if (ovalR.current) ovalR.current.style.transform = sx
