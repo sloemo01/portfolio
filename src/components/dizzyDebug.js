@@ -7,7 +7,9 @@
 //
 // Nothing renders without the query param, so it is invisible to visitors.
 // Delete this file and its import in main.jsx once the issue is settled.
-import { enableDizzy, dizzyState } from './eyeDizzy.js'
+import { enableDizzy, dizzyState, DIZZY } from './eyeDizzy.js'
+
+const FLOOR_SHOWN = DIZZY.FLOOR
 
 const on = typeof location !== 'undefined' && location.search.includes('dizzydebug')
 if (on) {
@@ -54,12 +56,17 @@ if (on) {
   document.addEventListener('click', countTap)
 
   const render = () => {
+    const s = dizzyState()
     out.textContent =
       env +
       '\ntaps seen: ' + taps +
       '\nask result: ' + answer +
-      '\nstate: ' + JSON.stringify(dizzyState(), null, 0) +
-      '\n\nSHAKE THE PHONE NOW and watch motionEvents + energy'
+      '\n\n === shake numbers ===' +
+      '\nmotionEvents: ' + s.motionEvents + '   (0 = iOS never gave us the sensor)' +
+      '\nPEAK of your last shake: ' + s.peakMag + ' m/s2' +
+      '\nfloor needed to trigger: ' + FLOOR_SHOWN + ' m/s2' +
+      '\nenergy: ' + s.energy + '   dizzy: ' + s.dizzy +
+      '\n\nshake it and read PEAK above'
   }
   render()
   setInterval(render, 250)

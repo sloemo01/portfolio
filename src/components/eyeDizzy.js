@@ -17,14 +17,17 @@ export const DIZZY = {
   LP: 0.85,          // gravity low-pass. Slow tilts move the baseline;
                      // only real movement shows up in `lin`.
   GAIN: 0.05,        // deviation from gravity → energy (m/s²)
-  FLOOR: 4.0,        // m/s² of deviation from gravity before anything
-                     // counts. Deliberately EASY: a shake should not need
-                     // to be violent. Measured, per frame:
-                     //   hand tremor 2.48, walking footsteps 3.47
-                     //     -> silent, just under the floor
-                     //   a tap 5.1 -> a sub-pixel twitch, decays away
-                     //   a normal shake (8 and up) -> dizzy
-                     // Raise it if everyday handling starts setting it off.
+  FLOOR: 5.5,        // m/s² of deviation from gravity before anything
+                     // counts. Tuned against a real phone in three steps:
+                     // 0.35 fired on tiny movements, 7.0 needed a violent
+                     // shake, 4.0 worked but still caught small ones.
+                     // Measured, per frame:
+                     //   hand tremor 2.48, walking footsteps 3.47,
+                     //   a tap 5.1        -> all silent
+                     //   a gentle 0.6g shake 4.88 -> silent
+                     //   an easy 0.8g shake 7.36+ -> fully dizzy
+                     // ?dizzydebug=1 shows the decayed peak of the last
+                     // shake, which is the number to compare against this.
 
   // --- desktop: cursor shaking ---
   C_GAIN: 0.12,      // jerk → energy (px/ms)
@@ -159,6 +162,7 @@ let motionGranted = false  // permission was given at some point
 let listeningMotion = false
 let cursorPrev = null    // { x, y, t, vx, vy }
 let motionEvents = 0     // devicemotion events actually received
+let peakMag = 0          // decaying peak of the recent motion amplitude
 // unknown | granted | denied | unavailable | error
 let permState = 'unknown'
 
@@ -204,6 +208,10 @@ function onMotion(e) {
   motionEvents++
   const st = stepGravity(gravState, { x: a.x || 0, y: a.y || 0, z: a.z || 0 })
   gravState = { g: st.g, lin: st.lin }
+  // decaying peak of the motion amplitude: what the last shake actually
+  // reached, in m/s², so the floor can be set against a real reading
+  // instead of a guess. Drains in a couple of seconds.
+  peakMag = Math.max(st.mag, peakMag - 0.15)
   // No frame-rate normalisation: this is an amplitude in m/s², so a 120Hz
   // sensor and a 60Hz sensor report the same number for the same shake.
   bank(st.mag, DIZZY.FLOOR, DIZZY.GAIN)
@@ -288,6 +296,7 @@ export function dizzyState() {
     dizzy,
     energy: +energy.toFixed(3),
     motionEvents,
+    peakMag: +peakMag.toFixed(2),
   }
 }
 
