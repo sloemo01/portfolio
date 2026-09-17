@@ -58,8 +58,15 @@ export default function WorkWithMeButton({ static: isStatic = false }) {
       if (t) {
         // eyes roll to where you touched
         target.current = { x: t.clientX, y: t.clientY }
+        // blush only for a touch ON the button: this listener is on
+        // window, so it fires for taps anywhere on the page
         const btn = root.current && root.current.closest('.wwm-button')
-        if (btn) btn.classList.add('is-touched')   // blush blooms
+        if (btn) {
+          const r = btn.getBoundingClientRect()
+          const inside = t.clientX >= r.left && t.clientX <= r.right &&
+                         t.clientY >= r.top && t.clientY <= r.bottom
+          if (inside) btn.classList.add('is-touched')
+        }
       }
     }
 

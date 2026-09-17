@@ -84,8 +84,16 @@ function FollowEyes() {
       if (t) {
         // eyes roll to where you touched
         target.current = { x: t.clientX, y: t.clientY }
+        // blush only blooms for a touch ON the button. This listener is on
+        // window, so without the hit test every tap anywhere on the page
+        // lit the button up.
         const btn = root.current && root.current.closest('.work-with-me')
-        if (btn) btn.classList.add('is-touched')   // blush blooms
+        if (btn) {
+          const r = btn.getBoundingClientRect()
+          const inside = t.clientX >= r.left && t.clientX <= r.right &&
+                         t.clientY >= r.top && t.clientY <= r.bottom
+          if (inside) btn.classList.add('is-touched')
+        }
       }
     }
     const onTouchEnd = () => {
