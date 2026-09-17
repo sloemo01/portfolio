@@ -161,6 +161,7 @@ let armed = false
 let motionGranted = false  // permission was given at some point
 let listeningMotion = false
 let cursorPrev = null    // { x, y, t, vx, vy }
+let motionEvents = 0     // devicemotion events actually received
 // unknown | granted | denied | unavailable | error
 let permState = 'unknown'
 
@@ -203,6 +204,7 @@ function bank(v, floor, gain) {
 function onMotion(e) {
   const a = e.accelerationIncludingGravity
   if (!a || (a.x == null && a.y == null && a.z == null)) return
+  motionEvents++
   const st = stepGravity(gravState, { x: a.x || 0, y: a.y || 0, z: a.z || 0 })
   gravState = { g: st.g, lin: st.lin }
   // No frame-rate normalisation: this is an amplitude in m/s², so a 120Hz
@@ -277,9 +279,19 @@ export async function enableDizzy() {
   }
 }
 
-// For debugging on a device: window.__dizzyState() from the console.
+// For debugging on a device: window.__dizzyState() from the console, or
+// the on-screen panel (?dizzydebug=1). Reports exactly which link in the
+// chain is broken: permission never asked / asked and refused / granted
+// but no events arriving / events arriving but below the threshold.
 export function dizzyState() {
-  return { permission: permState, listening: listeningMotion, dizzy, energy }
+  return {
+    permission: permState,
+    listening: listeningMotion,
+    armed,
+    dizzy,
+    energy: +energy.toFixed(3),
+    motionEvents,
+  }
 }
 
 // Wire up whichever source this device has. Desktop needs no permission,

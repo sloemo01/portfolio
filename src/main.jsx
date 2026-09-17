@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './styles.css'
+import './components/dizzyDebug.js'   // TEMPORARY: only renders with ?dizzydebug=1
 
 const rootElement = document.getElementById('root')
 if (rootElement) {
