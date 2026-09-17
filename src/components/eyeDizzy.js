@@ -329,24 +329,45 @@ export function armDizzy() {
   }
   const coarse = window.matchMedia('(pointer: coarse)').matches
   if (coarse && 'DeviceMotionEvent' in window) {
-    // The prompt has to be up BEFORE anyone tries shaking, because a shake
-    // cannot ask for itself: detecting a shake is exactly what the
-    // permission gates. That chicken-and-egg is real and unavoidable, so
-    // we ask at the EARLIEST possible touch instead — pointerdown and
-    // touchstart fire at the start of the very first interaction, earlier
-    // than click. By the time anyone thinks to shake, the answer is in.
-    let asking = false
-    const EVENTS = ['pointerdown', 'touchstart', 'pointerup', 'click']
-    const attempt = async () => {
-      if (asking) return
-      asking = true
-      const ok = await enableDizzy()
-      asking = false
-      if (ok || permState === 'denied' || permState === 'unavailable') {
-        EVENTS.forEach((n) => document.removeEventListener(n, attempt))
+    // iOS and Android differ here, and it is worth branching.
+    //
+    // iOS gates motion behind a prompt that can only be raised from a
+    // gesture, and only ever asks ONCE per site — so the ask has to be
+    // timed carefully. A shake cannot ask for itself either, since
+    // detecting a shake is exactly what the permission gates. So we ask
+    // at the EARLIEST possible touch: pointerdown/touchstart fire at the
+    // start of the very first interaction.
+    //
+    // Chrome on Android also exposes requestPermission(), but access is
+    // granted by default there, so it resolves 'granted' with no dialog.
+    // Making those users tap before the sensors wake up is pointless, so
+    // it starts immediately and only falls back to the gesture path if
+    // the attempt errored (a site whose motion-sensors setting is "ask").
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+
+    const askOnGesture = () => {
+      let asking = false
+      const EVENTS = ['pointerdown', 'touchstart', 'pointerup', 'click']
+      const attempt = async () => {
+        if (asking) return
+        asking = true
+        const ok = await enableDizzy()
+        asking = false
+        if (ok || permState === 'denied' || permState === 'unavailable') {
+          EVENTS.forEach((n) => document.removeEventListener(n, attempt))
+        }
       }
+      EVENTS.forEach((n) => document.addEventListener(n, attempt, { passive: true }))
     }
-    EVENTS.forEach((n) => document.addEventListener(n, attempt, { passive: true }))
+
+    if (isIOS && typeof window.DeviceMotionEvent.requestPermission === 'function') {
+      askOnGesture()
+    } else {
+      enableDizzy().then((ok) => {
+        if (!ok && permState === 'error') askOnGesture()
+      })
+    }
   }
   document.addEventListener('visibilitychange', () => {
     // Resume on the GRANT, not on the current listener state: stopMotion()
