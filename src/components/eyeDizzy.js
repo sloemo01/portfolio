@@ -16,18 +16,15 @@ export const DIZZY = {
   // --- accelerometer: separating movement from orientation ---
   LP: 0.85,          // gravity low-pass. Slow tilts move the baseline;
                      // only real movement shows up in `lin`.
-  GAIN: 0.03,        // deviation from gravity → energy (m/s²)
-  FLOOR: 7.0,        // m/s² of deviation from gravity before anything
-                     // counts. Measured AGAINST the signal, not a guess:
-                     // the first version keyed off the frame-to-frame
-                     // CHANGE, which scales with how FAST you shake, not
-                     // how hard — a big slow shake read as nothing, and
-                     // raising that floor locked out real shakes ("shake
-                     // isnt working bruh"). Amplitude separates the cases
-                     // properly: hand tremor ~2.5, walking ~4, a fast
-                     // tilt ~4.6, all silent; a 1g shake ~9 wobbles; a
-                     // 1.5g shake ~15 and up goes fully dizzy.
-                     // Tune THIS number if it feels too eager or too shy.
+  GAIN: 0.05,        // deviation from gravity → energy (m/s²)
+  FLOOR: 4.0,        // m/s² of deviation from gravity before anything
+                     // counts. Deliberately EASY: a shake should not need
+                     // to be violent. Measured, per frame:
+                     //   hand tremor 2.48, walking footsteps 3.47
+                     //     -> silent, just under the floor
+                     //   a tap 5.1 -> a sub-pixel twitch, decays away
+                     //   a normal shake (8 and up) -> dizzy
+                     // Raise it if everyday handling starts setting it off.
 
   // --- desktop: cursor shaking ---
   C_GAIN: 0.12,      // jerk → energy (px/ms)
