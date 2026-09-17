@@ -85,10 +85,12 @@ test('a tap / brisk nudge is imperceptible', () => {
 })
 
 test('a deliberate SHAKE goes dizzy', () => {
-  // ~1.2g of linear acceleration — what shaking the phone actually is
+  // 2g of linear acceleration — a firm, unambiguous shake. Deliberately
+  // well clear of the floor so it keeps testing the pipeline rather than
+  // the boundary, which the tests below cover.
   const r = simulate((t) => ({
-    x: Math.sin(t * 4 * 2 * Math.PI) * 12,
-    y: 9.81 + Math.cos(t * 4 * 2 * Math.PI) * 12,
+    x: Math.sin(t * 4 * 2 * Math.PI) * 20,
+    y: 9.81 + Math.cos(t * 4 * 2 * Math.PI) * 20,
     z: 0,
   }))
   assert.ok(r.dizzy > 0.8,
@@ -102,8 +104,8 @@ test('a SLOW hard shake works just as well as a fast one', () => {
   // the frame-to-frame change, which scales with speed. Shake the phone
   // hard-but-slowly and it read as nothing at all. Amplitude fixes that.
   const at = (hz) => simulate((t) => ({
-    x: Math.sin(t * hz * 2 * Math.PI) * 14,
-    y: 9.81 + Math.cos(t * hz * 2 * Math.PI) * 14,
+    x: Math.sin(t * hz * 2 * Math.PI) * 22,
+    y: 9.81 + Math.cos(t * hz * 2 * Math.PI) * 22,
     z: 0,
   }))
   const slow = at(1.5)

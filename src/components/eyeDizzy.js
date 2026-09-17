@@ -17,21 +17,29 @@ export const DIZZY = {
   LP: 0.85,          // gravity low-pass. Slow tilts move the baseline;
                      // only real movement shows up in `lin`.
   GAIN: 0.05,        // deviation from gravity → energy (m/s²)
-  FLOOR: 6.0,        // m/s² of deviation from gravity before anything
-                     // counts. Tuned against a real phone across several
-                     // rounds: 0.35 (jerk) fired on tiny movements, 7.0
-                     // was reported as not working, 4.0 worked but was
-                     // too easy. That brackets the phone's actual shake
-                     // amplitude between 4 and 7 m/s², so this can only be
-                     // nudged inside that window — going higher risks
-                     // breaking it entirely, as 7.0 did.
-                     // ?dizzydebug=1 prints the real peak next to this
-                     // number; set the floor to about 0.8x that reading
-                     // and the guessing stops.
+  FLOOR: 9.0,        // m/s² of deviation from gravity before anything
+                     // counts. Tried at the user's request after 5.5 and
+                     // 6.0 both felt too eager.
+                     //
+                     // History, so nobody re-treads it: 0.35 on a
+                     // frame-to-frame (jerk) signal fired on tiny
+                     // movements; that signal was replaced by this
+                     // amplitude one because a slow hard shake read as
+                     // nothing; 4.0 worked but was too easy; 7.0 was
+                     // reported as not working, though the motion
+                     // permission was broken at that time too, so that
+                     // report does NOT prove 7.0 was too high.
+                     //
+                     // ?dizzydebug=1 prints the peak of the last shake
+                     // next to this number. If a shake stops landing, that
+                     // reading says whether the floor is above the phone's
+                     // actual amplitude, which is the only way to know.
+                     //
                      // Measured, per frame:
                      //   hand tremor 2.48, walking 3.47, a tap 5.1,
-                     //   gentle 0.6g shake 4.88 -> all silent
-                     //   easy 0.9g shake 8.28+    -> fully dizzy
+                     //   gentle 0.6g shake 4.88 -> silent
+                     //   easy 0.9g shake 8.28    -> just under this floor
+                     //   2g shake 20+            -> fully dizzy
 
   // --- desktop: cursor shaking ---
   C_GAIN: 0.12,      // jerk → energy (px/ms)
