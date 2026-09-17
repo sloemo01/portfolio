@@ -5,7 +5,7 @@ import {
   stepGravity,
   decayEnergy,
   dizzyFrom,
-  energyFromJerk,
+  energyFrom,
   capForReduced,
   eyeOffsets,
   ovalShake,
@@ -16,37 +16,26 @@ const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b
 
 /* ---------------- the sensor: movement, not orientation ---------------- */
 
-test('a phone sitting still produces no jerk', () => {
+test('a phone sitting still reports no deviation from gravity', () => {
   let st = {}
   for (let i = 0; i < 60; i++) st = stepGravity(st, STILL)
-  assert.ok(st.jerk < 1e-6, `jerk ${st.jerk}`)
+  assert.ok(st.mag < 1e-6, `mag ${st.mag}`)
 })
 
 test('a SLOW TILT does not trigger it — gravity is filtered, not movement', () => {
   // walk the gravity vector 90deg over 2s: this is a tilt, not a shake
   let st = {}
-  let maxJerk = 0
+  let maxMag = 0
   for (let i = 0; i < 120; i++) {
     const f = i / 120
     st = stepGravity(st, { x: 0, y: 9.81 * (1 - f), z: 9.81 * f })
-    maxJerk = Math.max(maxJerk, st.jerk)
+    maxMag = Math.max(maxMag, st.mag)
   }
-  const energy = energyFromJerk(maxJerk, DIZZY.FLOOR, DIZZY.GAIN)
-  assert.equal(energy, 0, `a tilt must bank nothing, got ${energy}`)
+  assert.equal(energyFrom(maxMag, DIZZY.FLOOR, DIZZY.GAIN), 0,
+    `a tilt must bank nothing (peak mag ${maxMag.toFixed(2)})`)
 })
 
-test('a shake banks real energy', () => {
-  let st = {}
-  let banked = 0
-  for (let i = 0; i < 30; i++) {
-    const a = i % 2 ? { x: 18, y: 9.81, z: 0 } : { x: -18, y: 9.81, z: 0 }
-    st = stepGravity(st, a)
-    banked += energyFromJerk(st.jerk, DIZZY.FLOOR, DIZZY.GAIN)
-  }
-  assert.ok(banked > 0.5, `shake should bank energy, got ${banked}`)
-})
-
-// --- the reported complaint: small movements must do NOTHING ---
+// --- what the user reported, both ways ---
 
 // Simulate a realistic accelerometer trace through the REAL pipeline
 // (including decay), so the number is the dizzy level the user would see.
@@ -56,14 +45,14 @@ function simulate(fn, frames = 180) {
   let peak = 0
   for (let i = 0; i < frames; i++) {
     st = stepGravity(st, fn(i / 60, i))
-    peak = Math.max(peak, st.jerk)
-    e = Math.min(DIZZY.MAX, e + energyFromJerk(st.jerk, DIZZY.FLOOR, DIZZY.GAIN))
+    peak = Math.max(peak, st.mag)
+    e = Math.min(DIZZY.MAX, e + energyFrom(st.mag, DIZZY.FLOOR, DIZZY.GAIN))
     e = decayEnergy(e, 16.67)
   }
   return { peak, dizzy: dizzyFrom(e) }
 }
 
-test('GENTLE handling does not trigger it (reported from the phone)', () => {
+test('GENTLE handling does not trigger it (first report from the phone)', () => {
   // holding the phone and shifting it slightly: hand motion around 3Hz
   // with a couple of m/s² of amplitude.
   const r = simulate((t) => ({
@@ -71,7 +60,7 @@ test('GENTLE handling does not trigger it (reported from the phone)', () => {
     y: 9.81 + Math.cos(t * 3 * 2 * Math.PI * 0.7) * 1.5,
     z: Math.sin(t * 3 * 2 * Math.PI * 1.3) * 1.0,
   }))
-  assert.equal(r.dizzy, 0, `gentle handling must stay silent (peak jerk ${r.peak.toFixed(2)})`)
+  assert.equal(r.dizzy, 0, `gentle handling must stay silent (peak mag ${r.peak.toFixed(2)})`)
 })
 
 test('WALKING while reading does not trigger it', () => {
@@ -80,44 +69,42 @@ test('WALKING while reading does not trigger it', () => {
     const step = Math.pow(Math.abs(Math.sin(t * 2 * Math.PI)), 12) * 4
     return { x: step * 0.6, y: 9.81 + step, z: step * 0.4 }
   })
-  assert.equal(r.dizzy, 0, `walking must stay silent (peak jerk ${r.peak.toFixed(2)})`)
+  assert.equal(r.dizzy, 0, `walking must stay silent (peak mag ${r.peak.toFixed(2)})`)
 })
 
 test('a tap / brisk nudge is imperceptible', () => {
-  // a sharp step (putting the phone down, tapping it) does produce a small
-  // transient — dizzy ~0.003, which is a 0.01px offset. Not literally
-  // zero, but nothing a human can see.
   const r = simulate((t, i) =>
     i < 12 ? { x: 0, y: 9.81 + 6, z: 0 } : { x: 0, y: 9.81, z: 0 }, 90)
   assert.ok(r.dizzy < 0.05,
-    `a tap must stay imperceptible (dizzy ${r.dizzy.toFixed(4)}, peak jerk ${r.peak.toFixed(2)})`)
+    `a tap must stay imperceptible (dizzy ${r.dizzy.toFixed(4)}, peak mag ${r.peak.toFixed(2)})`)
 })
 
-test('the boundary: a light shake is silent, a real shake triggers', () => {
-  const light = simulate((t) => ({        // ~1g at 4Hz
-    x: Math.sin(t * 4 * 2 * Math.PI) * 9,
-    y: 9.81 + Math.cos(t * 4 * 2 * Math.PI) * 9,
-    z: 0,
-  }))
-  const real = simulate((t) => ({         // ~1.5g at 4Hz
-    x: Math.sin(t * 4 * 2 * Math.PI) * 15,
-    y: 9.81 + Math.cos(t * 4 * 2 * Math.PI) * 15,
-    z: 0,
-  }))
-  assert.equal(light.dizzy, 0,
-    `a light shake should stay silent (peak ${light.peak.toFixed(2)} vs floor ${DIZZY.FLOOR})`)
-  assert.ok(real.dizzy > 0.5,
-    `a real shake should trigger properly (peak ${real.peak.toFixed(2)}, dizzy ${real.dizzy.toFixed(2)})`)
-})
-
-test('a deliberate SHAKE clears the floor with headroom', () => {
+test('a deliberate SHAKE goes dizzy', () => {
+  // ~1.2g of linear acceleration — what shaking the phone actually is
   const r = simulate((t) => ({
-    x: Math.sin(t * 5 * 2 * Math.PI) * 25,
-    y: 9.81 + Math.cos(t * 5 * 2 * Math.PI) * 25,
+    x: Math.sin(t * 4 * 2 * Math.PI) * 12,
+    y: 9.81 + Math.cos(t * 4 * 2 * Math.PI) * 12,
     z: 0,
   }))
-  assert.ok(r.peak > DIZZY.FLOOR * 2,
-    `a shake must clear the floor with headroom (peak ${r.peak.toFixed(2)} vs floor ${DIZZY.FLOOR})`)
+  assert.ok(r.dizzy > 0.8,
+    `a real shake must go dizzy (peak mag ${r.peak.toFixed(2)}, dizzy ${r.dizzy.toFixed(2)})`)
+  assert.ok(r.peak > DIZZY.FLOOR * 1.4,
+    `needs headroom over the floor (peak ${r.peak.toFixed(2)} vs ${DIZZY.FLOOR})`)
+})
+
+test('a SLOW hard shake works just as well as a fast one', () => {
+  // THE regression test for the reported bug: the old detector keyed off
+  // the frame-to-frame change, which scales with speed. Shake the phone
+  // hard-but-slowly and it read as nothing at all. Amplitude fixes that.
+  const at = (hz) => simulate((t) => ({
+    x: Math.sin(t * hz * 2 * Math.PI) * 14,
+    y: 9.81 + Math.cos(t * hz * 2 * Math.PI) * 14,
+    z: 0,
+  }))
+  const slow = at(1.5)
+  const fast = at(5)
+  assert.ok(slow.dizzy > 0.8, `a slow hard shake must work, got ${slow.dizzy.toFixed(2)}`)
+  assert.ok(fast.dizzy > 0.8, `a fast hard shake must work, got ${fast.dizzy.toFixed(2)}`)
 })
 
 test('energy converges to a dizzy level, then decays back to nothing', () => {
@@ -126,7 +113,7 @@ test('energy converges to a dizzy level, then decays back to nothing', () => {
   for (let i = 0; i < 30; i++) {                       // shake
     const a = i % 2 ? { x: 18, y: 9.81, z: 0 } : { x: -18, y: 9.81, z: 0 }
     st = stepGravity(st, a)
-    energy = Math.min(DIZZY.MAX, energy + energyFromJerk(st.jerk, DIZZY.FLOOR, DIZZY.GAIN))
+    energy = Math.min(DIZZY.MAX, energy + energyFrom(st.mag, DIZZY.FLOOR, DIZZY.GAIN))
   }
   assert.ok(dizzyFrom(energy) > 0.5, `should be dizzy, got ${dizzyFrom(energy)}`)
 
@@ -136,7 +123,7 @@ test('energy converges to a dizzy level, then decays back to nothing', () => {
 
 test('energy is clamped so a dropped phone cannot blow it up', () => {
   let energy = 0
-  for (let i = 0; i < 600; i++) energy = Math.min(DIZZY.MAX, energy + energyFromJerk(400, DIZZY.FLOOR, DIZZY.GAIN))
+  for (let i = 0; i < 600; i++) energy = Math.min(DIZZY.MAX, energy + energyFrom(400, DIZZY.FLOOR, DIZZY.GAIN))
   assert.ok(energy <= DIZZY.MAX + 1e-9)
   assert.ok(dizzyFrom(energy) <= 1)
 })
@@ -251,7 +238,7 @@ test('normal mouse movement never triggers it', () => {
   const v = [2.0, 2.4, 1.8, 2.6, 2.1, 2.9, 2.2, 1.7, 3.0, 2.3]
   for (let rep = 0; rep < 40; rep++) {
     for (let i = 1; i < v.length; i++) {
-      e = Math.min(DIZZY.MAX, e + energyFromJerk(Math.abs(v[i] - v[i - 1]), DIZZY.C_FLOOR, DIZZY.C_GAIN))
+      e = Math.min(DIZZY.MAX, e + energyFrom(Math.abs(v[i] - v[i - 1]), DIZZY.C_FLOOR, DIZZY.C_GAIN))
       e = decayEnergy(e, 16.67)
     }
   }
@@ -262,7 +249,7 @@ test('a deliberate cursor shake still banks plenty', () => {
   let e = 0
   for (let i = 0; i < 40; i++) {
     const jerk = i % 6 === 0 ? 16 : 1.5      // reverses ~every 6 frames
-    e = Math.min(DIZZY.MAX, e + energyFromJerk(jerk, DIZZY.C_FLOOR, DIZZY.C_GAIN))
+    e = Math.min(DIZZY.MAX, e + energyFrom(jerk, DIZZY.C_FLOOR, DIZZY.C_GAIN))
     e = decayEnergy(e, 16.67)
   }
   assert.ok(dizzyFrom(e) > 0.5, `a real shake must register, got ${dizzyFrom(e)}`)

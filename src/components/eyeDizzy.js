@@ -16,18 +16,18 @@ export const DIZZY = {
   // --- accelerometer: separating movement from orientation ---
   LP: 0.85,          // gravity low-pass. Slow tilts move the baseline;
                      // only real movement shows up in `lin`.
-  GAIN: 0.055,       // jerk → energy (m/s²)
-  FLOOR: 4.5,        // jerk below this is ignored. Was 0.35, which a
-                     // gentle hand movement clears easily — reported from
-                     // the phone: "if i move my phone a little the eyes
-                     // show that animation". This is effectively a
-                     // BINARY gate (the accumulator saturates any
-                     // sustained input), so the floor is the only
-                     // meaningful control. Modelled separation: still 0,
-                     // hand tremor 0.7, walking footsteps 2.1 — all
-                     // silent; a light 1g shake ~3.8 still silent; a real
-                     // shake (~1.5g and up, 5.7+) goes fully dizzy.
-                     // Tune THIS one number if it feels too eager or shy.
+  GAIN: 0.03,        // deviation from gravity → energy (m/s²)
+  FLOOR: 7.0,        // m/s² of deviation from gravity before anything
+                     // counts. Measured AGAINST the signal, not a guess:
+                     // the first version keyed off the frame-to-frame
+                     // CHANGE, which scales with how FAST you shake, not
+                     // how hard — a big slow shake read as nothing, and
+                     // raising that floor locked out real shakes ("shake
+                     // isnt working bruh"). Amplitude separates the cases
+                     // properly: hand tremor ~2.5, walking ~4, a fast
+                     // tilt ~4.6, all silent; a 1g shake ~9 wobbles; a
+                     // 1.5g shake ~15 and up goes fully dizzy.
+                     // Tune THIS number if it feels too eager or too shy.
 
   // --- desktop: cursor shaking ---
   C_GAIN: 0.12,      // jerk → energy (px/ms)
@@ -71,16 +71,21 @@ export const DIZZY = {
 /* pure maths                                                          */
 /* ------------------------------------------------------------------ */
 
-// Estimate gravity, subtract it, and report how hard the movement changed
-// direction. This is what tells a shake apart from someone simply
-// changing how they hold the phone.
+// Estimate gravity, subtract it, and report how far the device has been
+// pushed AWAY from gravity, in m/s².
+//
+// Amplitude, deliberately, NOT the frame-to-frame change. A change-based
+// measure scales with shake frequency: shake the phone hard but slowly
+// and the per-frame delta stays small, so it reads as nothing at all.
+// How far the acceleration deviates from gravity is what "aggressive
+// movement" actually means, and it reads the same at any speed.
 export function stepGravity(prev, a, cfg = DIZZY) {
   const g0 = prev.g
   if (!g0) {
     // First reading IS gravity. Starting the estimate at zero instead
     // makes the filter converge from nothing, which banks a phantom
     // shake — the eyes would go dizzy the moment the page opened.
-    return { g: { x: a.x, y: a.y, z: a.z }, lin: { x: 0, y: 0, z: 0 }, jerk: 0 }
+    return { g: { x: a.x, y: a.y, z: a.z }, lin: { x: 0, y: 0, z: 0 }, mag: 0 }
   }
   const g = {
     x: g0.x * cfg.LP + a.x * (1 - cfg.LP),
@@ -88,9 +93,7 @@ export function stepGravity(prev, a, cfg = DIZZY) {
     z: g0.z * cfg.LP + a.z * (1 - cfg.LP),
   }
   const lin = { x: a.x - g.x, y: a.y - g.y, z: a.z - g.z }
-  const l0 = prev.lin || { x: 0, y: 0, z: 0 }
-  const jerk = Math.hypot(lin.x - l0.x, lin.y - l0.y, lin.z - l0.z)
-  return { g, lin, jerk }
+  return { g, lin, mag: Math.hypot(lin.x, lin.y, lin.z) }
 }
 
 // Frame-rate independent energy decay.
@@ -102,9 +105,10 @@ export function dizzyFrom(energy, cfg = DIZZY) {
   return Math.min(1, Math.max(0, energy / cfg.FULL))
 }
 
-// How much of a movement reading to bank as energy (deadzone applied).
-export function energyFromJerk(jerk, floor, gain) {
-  return Math.max(0, jerk - floor) * gain
+// How much of a reading to bank as energy (deadzone applied). Used for
+// both sources: accelerometer deviation in m/s², cursor jerk in px/ms.
+export function energyFrom(v, floor, gain) {
+  return Math.max(0, v - floor) * gain
 }
 
 // Vestibular safety: cap the effect when the OS asks for less motion.
@@ -150,7 +154,6 @@ export function ovalShake(dizzy, phase, cfg = DIZZY) {
 let subs = new Set()
 let energy = 0
 let gravState = {}       // { g, lin } for the accelerometer
-let lastMotion = 0
 let dizzy = 0
 let loopId = 0
 let reduced = false
@@ -186,8 +189,8 @@ function ensureLoop() {
   loopId = requestAnimationFrame(tick)
 }
 
-function bank(jerk, floor, gain) {
-  const add = energyFromJerk(jerk, floor, gain)
+function bank(v, floor, gain) {
+  const add = energyFrom(v, floor, gain)
   if (add <= 0) return
   energy = Math.min(DIZZY.MAX, energy + add)
   ensureLoop()
@@ -198,23 +201,19 @@ function bank(jerk, floor, gain) {
 function onMotion(e) {
   const a = e.accelerationIncludingGravity
   if (!a || (a.x == null && a.y == null && a.z == null)) return
-  const now = e.timeStamp || performance.now()
-  const dt = lastMotion ? Math.min(64, Math.max(4, now - lastMotion)) : 16.67
-  lastMotion = now
   const st = stepGravity(gravState, { x: a.x || 0, y: a.y || 0, z: a.z || 0 })
   gravState = { g: st.g, lin: st.lin }
-  // normalise the jerk to a 60fps frame so a 120Hz sensor isn't twice as
-  // sensitive as a 60Hz one
-  bank(st.jerk * (16.67 / dt), DIZZY.FLOOR, DIZZY.GAIN)
+  // No frame-rate normalisation: this is an amplitude in m/s², so a 120Hz
+  // sensor and a 60Hz sensor report the same number for the same shake.
+  bank(st.mag, DIZZY.FLOOR, DIZZY.GAIN)
 }
 
 function startMotion() {
   if (listeningMotion) return
   listeningMotion = true
-  lastMotion = 0
   // Re-seed gravity from the next reading. The phone has probably been
   // moved while the tab was hidden, and comparing against the OLD gravity
-  // estimate would show that as one enormous jerk.
+  // estimate would show that as one enormous deviation.
   gravState = {}
   window.addEventListener('devicemotion', onMotion)
 }
