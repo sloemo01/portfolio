@@ -6,6 +6,7 @@ import Water from './Water.jsx'
 import WaterButton, { buttonSvgUri } from './components/WaterButton.jsx'
 import PenSlider, { PenIcon, TrackChevrons, SlideToDesign } from './components/PenSlider.jsx'
 import WorkWithMeButton from './components/WorkWithMeButton.jsx'
+import { armDizzy, onDizzy, eyeOffsets, ovalShake, DIZZY } from './components/eyeDizzy.js'
 import AddToCartButton from './components/AddToCartButton.jsx'
 import NotFoundPage from './NotFoundPage.jsx'
 import { downloadComponent } from './components/downloads.js'
@@ -58,11 +59,21 @@ function FollowEyes() {
   const wanderNext = useRef(0)          // next saccade time (mobile)
   const blinkNext = useRef(0)           // next blink time
   const blinking = useRef(false)
+  const dizzy = useRef(0)               // 0..1 — how hard it was shaken
+  const spin = useRef(0)                // dizzy roll clock (radians)
+  const spinT = useRef(0)               // last roll tick (ms)
+  const shake = useRef(0)               // oval rattle phase (radians)
+  const ovalL = useRef(null)
+  const ovalR = useRef(null)
 
   useEffect(() => {
     coarse.current = window.matchMedia('(pointer: coarse)').matches
     reduced.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     blinkNext.current = 2500 + Math.random() * 2500   // first blink after 2.5–5s
+    // dizzy: shake the phone (or throw the cursor around on desktop) and
+    // the eyes come loose. Silent easter egg — no prompt of our own.
+    armDizzy()
+    const offDizzy = onDizzy((d) => { dizzy.current = d })
 
     const onMove = (e) => {
       if (coarse.current) return   // touch devices wander instead
@@ -103,8 +114,10 @@ function FollowEyes() {
           target.current = { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r }
         }
 
-        // blink: random 2.5–5s interval, closed for 300ms
-        if (!reduced.current && now > blinkNext.current && !blinking.current) {
+        // blink: random 2.5–5s interval, closed for 300ms. Frozen while
+        // dizzy — the eyes stay wide open and dazed instead of blinking
+        // normally through it.
+        if (!reduced.current && dizzy.current < 0.4 && now > blinkNext.current && !blinking.current) {
           blinking.current = true
           blinkNext.current = now + 2500 + Math.random() * 2500
           if (root.current) root.current.classList.add('is-blinking')
@@ -129,17 +142,37 @@ function FollowEyes() {
         const drift = 0.4
         const ax = Math.cos(idleT.current) * drift
         const ay = Math.sin(idleT.current) * drift
-        // orbit radius — big enough to sweep the WHOLE eye edge to edge
-        // (scaled with the eye: 6px on a 16px-wide eye ≈ 7px on 20px)
-        const R = 6
-        const fx = dir.current.x * R + ax
-        const fy = dir.current.y * R + ay
+        // orbit radius lives in DIZZY.R now (6px — big enough to sweep the
+        // WHOLE eye edge to edge; ≈7px on a 20px eye)
+        //
+        // dizzy: shake the device and the eyes come loose. At dizzy 0 this
+        // is EXACTLY the old single shared transform — both eyes on
+        // gaze*R — so a still phone renders identically to before.
+        const d = dizzy.current
+        const dtSpin = Math.min(64, now - spinT.current)
+        spinT.current = now
+        spin.current += (dtSpin / 1000) * (DIZZY.SPIN_MIN + DIZZY.SPIN_MAX * d)
+        shake.current += (dtSpin / 1000) * DIZZY.SHAKE_SPEED
+        const off = eyeOffsets(d, spin.current, dir.current)
+        // the OVALS rattle left-right too, damping with the same dizzy
+        // value, so it shakes and then goes back to normal on its own.
+        // At rest the transform is CLEARED entirely (not left at 0px) so
+        // a settled page carries no extra compositing layers.
+        if (d > 0.001) {
+          const sx = `translateX(${ovalShake(d, shake.current)}px)`
+          if (ovalL.current) ovalL.current.style.transform = sx
+          if (ovalR.current) ovalR.current.style.transform = sx
+        } else if (ovalL.current && ovalL.current.style.transform) {
+          ovalL.current.style.transform = ''
+          ovalR.current.style.transform = ''
+        }
         // centered glint: -50% offsets + the orbit — symmetric travel.
         // transform-driven (composited → smooth); no clip anywhere, so
-        // the part poking out the oval is white-on-white on the button
-        const t = `translate(calc(-50% + ${fx}px), calc(-50% + ${fy}px))`
-        elL.style.transform = t
-        elR.style.transform = t
+        // the part poking out the oval is white-on-white on the button.
+        // Two eyes, two transforms: while dizzy they counter-rotate, so
+        // they stop matching each other — that IS the dizzy read.
+        elL.style.transform = `translate(calc(-50% + ${off.left.x + ax}px), calc(-50% + ${off.left.y + ay}px))`
+        elR.style.transform = `translate(calc(-50% + ${off.right.x + ax}px), calc(-50% + ${off.right.y + ay}px))`
 
         // snap the eyes container to the DEVICE pixel grid — the button
         // sits at fractional coords (right:2.6% / bottom:5% of the card),
@@ -181,6 +214,7 @@ function FollowEyes() {
     window.addEventListener('touchend', onTouchEnd, { passive: true })
     raf = requestAnimationFrame(tick)
     return () => {
+      offDizzy()
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('touchstart', onTouch)
       window.removeEventListener('touchend', onTouchEnd)
@@ -191,11 +225,11 @@ function FollowEyes() {
   return (
     <span className="follow-eyes" ref={root} aria-hidden="true">
       <span className="follow-eye">
-        <span className="follow-eye-oval" />
+        <span className="follow-eye-oval" ref={ovalL} />
         <span className="follow-glint" ref={glintL} />
       </span>
       <span className="follow-eye">
-        <span className="follow-eye-oval" />
+        <span className="follow-eye-oval" ref={ovalR} />
         <span className="follow-glint" ref={glintR} />
       </span>
       {/* blush ovals per the Figma (1:19) — fade in on hover / touch */}

@@ -1,0 +1,287 @@
+// Dizzy eyes — the "work with me" eyes come loose when the device is
+// shaken or the cursor is thrown around.
+//
+// Not gaze tracking: the eyes are being acted upon, not choosing to look
+// somewhere. Motion dumps energy into one 0..1 `dizzy` value, and that
+// value does three things at once: the eyes roll in a bigger ellipse,
+// they roll faster, and — the part that actually reads as dizzy — they
+// COUNTER-ROTATE, so the two eyes stop matching each other. A person who
+// has just spun in circles does not point both eyes the same way.
+//
+// Pure maths at the top (unit-tested), one shared singleton at the
+// bottom (accelerometer + cursor + one rAF that only runs while there is
+// energy to spend).
+
+export const DIZZY = {
+  // --- accelerometer: separating movement from orientation ---
+  LP: 0.85,          // gravity low-pass. Slow tilts move the baseline;
+                     // only real movement shows up in `lin`.
+  GAIN: 0.055,       // jerk → energy (m/s²)
+  FLOOR: 0.35,       // ignore jerk below this (sensor noise)
+
+  // --- desktop: cursor shaking ---
+  C_GAIN: 0.12,      // jerk → energy (px/ms)
+  C_FLOOR: 5.0,      // normal mousing never crosses this. Measured: a
+                     // floor of 1.2 let ordinary mouse activity feed the
+                     // effect (the eyes were fully dizzy while the user
+                     // was just moving the pointer around), so the floor
+                     // is set well above hand tremor and stray jumps.
+                     // A deliberate back-and-forth shake clears it easily.
+
+  // --- energy ---
+  DECAY: 0.962,      // per 16.67ms frame. ~1s tail after the motion stops
+                     // (0.90 settled in 0.4s, which read as a switch
+                     // rather than the eyes slowly coming back to senses)
+  FULL: 1.0,         // energy that counts as fully dizzy
+  MAX: 3.0,          // clamp: a dropped phone must not break it
+
+  // --- rendering ---
+  R: 6,              // the eyes' existing sober orbit radius
+  ROLL_RX: 4.5,      // dizzy roll, ELLIPTICAL: 4.5 x 11 on a 16x30 eye.
+  ROLL_RY: 11,       // The glint is not clipped, it's white-on-white —
+                     // a circular roll would carry it outside the dark
+                     // oval and the eye would look empty at the extremes.
+  SPIN_MIN: 0.8,     // rad/s when barely dizzy
+  SPIN_MAX: 7.0,     // rad/s at full dizzy (~1.1 turns/sec)
+  COUNTER: true,     // one eye clockwise, the other anticlockwise
+
+  // --- the ovals themselves rattle side to side ---
+  OVAL_SHAKE: 4,     // max horizontal px. The oval's semi-axis is 8 and
+                     // the glint's is 5.85, so 4 keeps the highlight
+                     // solidly inside the dark shape at the extremes.
+  SHAKE_SPEED: 28,   // rad/s ≈ 4.5Hz — about 4-5 left-right swings
+                     // across the decay tail before it settles
+
+  // --- reduced motion ---
+  REDUCED_CAP: 0.35, // vestibular safety: a gentle sway, not a windmill.
+                     // Set to 0 to disable the effect entirely there.
+}
+
+/* ------------------------------------------------------------------ */
+/* pure maths                                                          */
+/* ------------------------------------------------------------------ */
+
+// Estimate gravity, subtract it, and report how hard the movement changed
+// direction. This is what tells a shake apart from someone simply
+// changing how they hold the phone.
+export function stepGravity(prev, a, cfg = DIZZY) {
+  const g0 = prev.g
+  if (!g0) {
+    // First reading IS gravity. Starting the estimate at zero instead
+    // makes the filter converge from nothing, which banks a phantom
+    // shake — the eyes would go dizzy the moment the page opened.
+    return { g: { x: a.x, y: a.y, z: a.z }, lin: { x: 0, y: 0, z: 0 }, jerk: 0 }
+  }
+  const g = {
+    x: g0.x * cfg.LP + a.x * (1 - cfg.LP),
+    y: g0.y * cfg.LP + a.y * (1 - cfg.LP),
+    z: g0.z * cfg.LP + a.z * (1 - cfg.LP),
+  }
+  const lin = { x: a.x - g.x, y: a.y - g.y, z: a.z - g.z }
+  const l0 = prev.lin || { x: 0, y: 0, z: 0 }
+  const jerk = Math.hypot(lin.x - l0.x, lin.y - l0.y, lin.z - l0.z)
+  return { g, lin, jerk }
+}
+
+// Frame-rate independent energy decay.
+export function decayEnergy(energy, dtMs, cfg = DIZZY) {
+  return energy * Math.pow(cfg.DECAY, dtMs / 16.67)
+}
+
+export function dizzyFrom(energy, cfg = DIZZY) {
+  return Math.min(1, Math.max(0, energy / cfg.FULL))
+}
+
+// How much of a movement reading to bank as energy (deadzone applied).
+export function energyFromJerk(jerk, floor, gain) {
+  return Math.max(0, jerk - floor) * gain
+}
+
+// Vestibular safety: cap the effect when the OS asks for less motion.
+export function capForReduced(dizzy, reduced, cfg = DIZZY) {
+  return reduced ? Math.min(dizzy, cfg.REDUCED_CAP) : dizzy
+}
+
+// The per-eye offsets. At dizzy = 0 this returns gaze*R for BOTH eyes —
+// byte-identical to the pre-dizzy build — and everything scales in from
+// there, so a phone sitting still is untouched.
+//
+// While dizzy the sober gaze fades out (a dizzy person is not tracking
+// anything), which also keeps the glint inside the oval instead of
+// stacking the two offsets together.
+export function eyeOffsets(dizzy, spin, gaze, cfg = DIZZY) {
+  const d = Math.min(1, Math.max(0, dizzy))
+  const gazeW = 1 - d
+  const gx = gaze.x * cfg.R * gazeW
+  const gy = gaze.y * cfg.R * gazeW
+  const rx = cfg.ROLL_RX * d
+  const ry = cfg.ROLL_RY * d
+  const rSpin = cfg.COUNTER ? -spin : spin + Math.PI * d
+  return {
+    left: { x: gx + Math.cos(spin) * rx, y: gy + Math.sin(spin) * ry },
+    right: { x: gx + Math.cos(rSpin) * rx, y: gy + Math.sin(rSpin) * ry },
+  }
+}
+
+// The dark ovals rattle left and right on top of the glints' roll — the
+// eyes being physically shaken. The amplitude rides the SAME dizzy value,
+// so it damps to nothing by itself and needs no separate timeline: it
+// shakes, it slows, it goes back to normal. Phase-continuous, so there is
+// no snap when it reaches zero.
+export function ovalShake(dizzy, phase, cfg = DIZZY) {
+  const d = Math.min(1, Math.max(0, dizzy))
+  return Math.sin(phase) * cfg.OVAL_SHAKE * d
+}
+
+/* ------------------------------------------------------------------ */
+/* the singleton                                                       */
+/* ------------------------------------------------------------------ */
+
+let subs = new Set()
+let energy = 0
+let gravState = {}       // { g, lin } for the accelerometer
+let lastMotion = 0
+let dizzy = 0
+let loopId = 0
+let reduced = false
+let armed = false
+let motionGranted = false  // permission was given at some point
+let listeningMotion = false
+let cursorPrev = null    // { x, y, t, vx, vy }
+
+function emit() {
+  const d = capForReduced(dizzy, reduced)
+  subs.forEach((cb) => cb(d))
+}
+
+// One rAF, alive only while there is energy to spend.
+function ensureLoop() {
+  if (loopId) return
+  let last = performance.now()
+  const tick = (now) => {
+    const dt = Math.min(64, now - last)
+    last = now
+    energy = decayEnergy(energy, dt)
+    dizzy = dizzyFrom(energy)
+    emit()
+    if (energy < 0.002) {
+      energy = 0
+      dizzy = 0
+      loopId = 0
+      emit()
+      return
+    }
+    loopId = requestAnimationFrame(tick)
+  }
+  loopId = requestAnimationFrame(tick)
+}
+
+function bank(jerk, floor, gain) {
+  const add = energyFromJerk(jerk, floor, gain)
+  if (add <= 0) return
+  energy = Math.min(DIZZY.MAX, energy + add)
+  ensureLoop()
+}
+
+/* --- accelerometer (phones/tablets) --- */
+
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity
+  if (!a || (a.x == null && a.y == null && a.z == null)) return
+  const now = e.timeStamp || performance.now()
+  const dt = lastMotion ? Math.min(64, Math.max(4, now - lastMotion)) : 16.67
+  lastMotion = now
+  const st = stepGravity(gravState, { x: a.x || 0, y: a.y || 0, z: a.z || 0 })
+  gravState = { g: st.g, lin: st.lin }
+  // normalise the jerk to a 60fps frame so a 120Hz sensor isn't twice as
+  // sensitive as a 60Hz one
+  bank(st.jerk * (16.67 / dt), DIZZY.FLOOR, DIZZY.GAIN)
+}
+
+function startMotion() {
+  if (listeningMotion) return
+  listeningMotion = true
+  lastMotion = 0
+  window.addEventListener('devicemotion', onMotion)
+}
+
+function stopMotion() {
+  if (!listeningMotion) return
+  listeningMotion = false
+  window.removeEventListener('devicemotion', onMotion)
+}
+
+/* --- cursor (desktop) --- */
+
+function onMouse(e) {
+  const t = e.timeStamp || performance.now()
+  // Fresh start whenever the cursor has been quiet for a moment. Without
+  // this, a JUMP (window refocus, viewport/emulation change, or simply
+  // coming back to the window) reads as a huge velocity change and fires
+  // the effect with no shake at all — measured as the eyes still rolling
+  // -18px three seconds after a shake had ended.
+  if (!cursorPrev || t - cursorPrev.t > 200) {
+    cursorPrev = { x: e.clientX, y: e.clientY, t, vx: 0, vy: 0 }
+    return
+  }
+  const dt = Math.min(64, Math.max(4, t - cursorPrev.t))
+  const vx = (e.clientX - cursorPrev.x) / dt
+  const vy = (e.clientY - cursorPrev.y) / dt
+  // the velocity CHANGE is the shake signal: normal mousing holds a
+  // steady velocity, a shake reverses direction several times a second
+  const jerk = Math.hypot(vx - cursorPrev.vx, vy - cursorPrev.vy) * (16.67 / dt)
+  cursorPrev = { x: e.clientX, y: e.clientY, t, vx, vy }
+  bank(jerk, DIZZY.C_FLOOR, DIZZY.C_GAIN)
+}
+
+/* --- public --- */
+
+// Called from a user gesture. iOS refuses motion access otherwise; no
+// prompt is ever shown by us, the OS one appears on the first tap.
+export async function enableDizzy() {
+  try {
+    const DME = window.DeviceMotionEvent
+    if (!DME) return false
+    if (typeof DME.requestPermission === 'function') {
+      const res = await DME.requestPermission()
+      if (res !== 'granted') return false
+    }
+    motionGranted = true
+    startMotion()
+    return true
+  } catch {
+    return false
+  }
+}
+
+// Wire up whichever source this device has. Desktop needs no permission,
+// so cursor shaking is live immediately; touch devices get motion access
+// requested silently on the first tap — the easter egg is never announced.
+export function armDizzy() {
+  if (armed || typeof window === 'undefined') return
+  armed = true
+  reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (window.matchMedia('(pointer: fine)').matches) {
+    window.addEventListener('mousemove', onMouse, { passive: true })
+  }
+  const coarse = window.matchMedia('(pointer: coarse)').matches
+  if (coarse && 'DeviceMotionEvent' in window) {
+    const once = () => {
+      document.removeEventListener('pointerup', once)
+      enableDizzy()
+    }
+    document.addEventListener('pointerup', once, { passive: true })
+  }
+  document.addEventListener('visibilitychange', () => {
+    // Resume on the GRANT, not on the current listener state: stopMotion()
+    // clears listeningMotion, so checking it here meant that once the tab
+    // had been hidden a single time, motion never came back.
+    if (document.hidden) stopMotion()
+    else if (motionGranted) startMotion()
+  })
+}
+
+export function onDizzy(cb) {
+  subs.add(cb)
+  return () => subs.delete(cb)
+}

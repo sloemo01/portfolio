@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { armDizzy, onDizzy, eyeOffsets, ovalShake, DIZZY } from './eyeDizzy.js'
 
 // Self-contained "work with me" button — the eyes from the home card
 // (dark ovals, white glints) with blink, cursor-follow (desktop),
@@ -19,6 +20,12 @@ export default function WorkWithMeButton({ static: isStatic = false }) {
   const blinkNext = useRef(0)           // next blink time
   const blinking = useRef(false)
   const blushTimer = useRef(null)       // click → blush → 5s → fade out
+  const dizzy = useRef(0)               // 0..1 — how hard it was shaken
+  const spin = useRef(0)                // dizzy roll clock (radians)
+  const spinT = useRef(0)               // last roll tick (ms)
+  const shake = useRef(0)               // oval rattle phase (radians)
+  const ovalL = useRef(null)
+  const ovalR = useRef(null)
 
   // Components-page behavior: NO mailto. Clicking blooms the blush and
   // fades it out 5 seconds later (the home page button keeps its mailto).
@@ -37,6 +44,10 @@ export default function WorkWithMeButton({ static: isStatic = false }) {
     coarse.current = window.matchMedia('(pointer: coarse)').matches
     reduced.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     blinkNext.current = 2500 + Math.random() * 2500   // first blink after 2.5–5s
+    // dizzy: shake the phone and the eyes come loose (desktop: throw the
+    // cursor around). Shared singleton — the preview never subscribes.
+    armDizzy()
+    const offDizzy = onDizzy((d) => { dizzy.current = d })
 
     const onMove = (e) => {
       if (coarse.current) return   // touch devices wander instead
@@ -73,8 +84,9 @@ export default function WorkWithMeButton({ static: isStatic = false }) {
           target.current = { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r }
         }
 
-        // blink: random 2.5–5s interval, closed for 300ms
-        if (!reduced.current && now > blinkNext.current && !blinking.current) {
+        // blink: random 2.5–5s interval, closed for 300ms. Frozen while
+        // dizzy so the eyes stay wide open and dazed.
+        if (!reduced.current && dizzy.current < 0.4 && now > blinkNext.current && !blinking.current) {
           blinking.current = true
           blinkNext.current = now + 2500 + Math.random() * 2500
           if (root.current) root.current.classList.add('is-blinking')
@@ -99,15 +111,31 @@ export default function WorkWithMeButton({ static: isStatic = false }) {
         const drift = 0.4
         const ax = Math.cos(idleT.current) * drift
         const ay = Math.sin(idleT.current) * drift
-        // orbit radius — big enough to sweep the WHOLE eye edge to edge
-        // (scaled with the eye: 6px on a 16px-wide eye ≈ 7px on 20px)
-        const R = 6
-        const fx = dir.current.x * R + ax
-        const fy = dir.current.y * R + ay
+        // orbit radius lives in DIZZY.R now (6px — big enough to sweep the
+        // WHOLE eye edge to edge; ≈7px on a 20px eye)
+        //
+        // dizzy: at 0 this is EXACTLY the old single shared transform, so
+        // a still device renders identically to before. While dizzy the two
+        // eyes counter-rotate and stop matching each other.
+        const d = dizzy.current
+        const dtSpin = Math.min(64, now - spinT.current)
+        spinT.current = now
+        spin.current += (dtSpin / 1000) * (DIZZY.SPIN_MIN + DIZZY.SPIN_MAX * d)
+        shake.current += (dtSpin / 1000) * DIZZY.SHAKE_SPEED
+        const off = eyeOffsets(d, spin.current, dir.current)
+        // the OVALS rattle left-right, damping with the same dizzy value,
+        // so it shakes and then goes back to normal on its own
+        if (d > 0.001) {
+          const sx = `translateX(${ovalShake(d, shake.current)}px)`
+          if (ovalL.current) ovalL.current.style.transform = sx
+          if (ovalR.current) ovalR.current.style.transform = sx
+        } else if (ovalL.current && ovalL.current.style.transform) {
+          ovalL.current.style.transform = ''
+          ovalR.current.style.transform = ''
+        }
         // centered glint: -50% offsets + the orbit — symmetric travel
-        const t = `translate(calc(-50% + ${fx}px), calc(-50% + ${fy}px))`
-        elL.style.transform = t
-        elR.style.transform = t
+        elL.style.transform = `translate(calc(-50% + ${off.left.x + ax}px), calc(-50% + ${off.left.y + ay}px))`
+        elR.style.transform = `translate(calc(-50% + ${off.right.x + ax}px), calc(-50% + ${off.right.y + ay}px))`
       }
       raf = requestAnimationFrame(tick)
     }
@@ -115,6 +143,7 @@ export default function WorkWithMeButton({ static: isStatic = false }) {
     window.addEventListener('touchstart', onTouch, { passive: true })
     raf = requestAnimationFrame(tick)
     return () => {
+      offDizzy()
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('touchstart', onTouch)
       clearTimeout(blushTimer.current)
@@ -126,11 +155,11 @@ export default function WorkWithMeButton({ static: isStatic = false }) {
     <button type="button" className="wwm-button" onClick={onBlushClick}>
       <span className="wwm-eyes" ref={root} aria-hidden="true">
         <span className="wwm-eye">
-          <span className="wwm-eye-oval" />
+          <span className="wwm-eye-oval" ref={ovalL} />
           <span className="wwm-glint" ref={glintL} />
         </span>
         <span className="wwm-eye">
-          <span className="wwm-eye-oval" />
+          <span className="wwm-eye-oval" ref={ovalR} />
           <span className="wwm-glint" ref={glintR} />
         </span>
         <span className="wwm-blush left" />
