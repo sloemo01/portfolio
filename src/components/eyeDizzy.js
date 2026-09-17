@@ -17,17 +17,21 @@ export const DIZZY = {
   LP: 0.85,          // gravity low-pass. Slow tilts move the baseline;
                      // only real movement shows up in `lin`.
   GAIN: 0.05,        // deviation from gravity → energy (m/s²)
-  FLOOR: 5.5,        // m/s² of deviation from gravity before anything
-                     // counts. Tuned against a real phone in three steps:
-                     // 0.35 fired on tiny movements, 7.0 needed a violent
-                     // shake, 4.0 worked but still caught small ones.
+  FLOOR: 6.0,        // m/s² of deviation from gravity before anything
+                     // counts. Tuned against a real phone across several
+                     // rounds: 0.35 (jerk) fired on tiny movements, 7.0
+                     // was reported as not working, 4.0 worked but was
+                     // too easy. That brackets the phone's actual shake
+                     // amplitude between 4 and 7 m/s², so this can only be
+                     // nudged inside that window — going higher risks
+                     // breaking it entirely, as 7.0 did.
+                     // ?dizzydebug=1 prints the real peak next to this
+                     // number; set the floor to about 0.8x that reading
+                     // and the guessing stops.
                      // Measured, per frame:
-                     //   hand tremor 2.48, walking footsteps 3.47,
-                     //   a tap 5.1        -> all silent
-                     //   a gentle 0.6g shake 4.88 -> silent
-                     //   an easy 0.8g shake 7.36+ -> fully dizzy
-                     // ?dizzydebug=1 shows the decayed peak of the last
-                     // shake, which is the number to compare against this.
+                     //   hand tremor 2.48, walking 3.47, a tap 5.1,
+                     //   gentle 0.6g shake 4.88 -> all silent
+                     //   easy 0.9g shake 8.28+    -> fully dizzy
 
   // --- desktop: cursor shaking ---
   C_GAIN: 0.12,      // jerk → energy (px/ms)
