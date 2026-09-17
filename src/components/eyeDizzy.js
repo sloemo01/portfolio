@@ -161,6 +161,8 @@ let armed = false
 let motionGranted = false  // permission was given at some point
 let listeningMotion = false
 let cursorPrev = null    // { x, y, t, vx, vy }
+// unknown | granted | denied | unavailable | error
+let permState = 'unknown'
 
 function emit() {
   const d = capForReduced(dizzy, reduced)
@@ -251,20 +253,33 @@ function onMouse(e) {
 
 // Called from a user gesture. iOS refuses motion access otherwise; no
 // prompt is ever shown by us, the OS one appears on the first tap.
+//
+// iOS asks ONCE per site, ever. If that dialog is dismissed or denied it
+// never returns and the sensor is dead for good, so the one attempt we
+// get has to land. 'denied' is therefore kept distinct from 'error': an
+// error means iOS never actually gave an answer, and a later tap can
+// still legitimately ask again.
 export async function enableDizzy() {
+  const DME = window.DeviceMotionEvent
+  if (!DME) { permState = 'unavailable'; return false }
   try {
-    const DME = window.DeviceMotionEvent
-    if (!DME) return false
     if (typeof DME.requestPermission === 'function') {
       const res = await DME.requestPermission()
-      if (res !== 'granted') return false
+      if (res !== 'granted') { permState = 'denied'; return false }
     }
+    permState = 'granted'
     motionGranted = true
     startMotion()
     return true
   } catch {
+    permState = 'error'
     return false
   }
+}
+
+// For debugging on a device: window.__dizzyState() from the console.
+export function dizzyState() {
+  return { permission: permState, listening: listeningMotion, dizzy, energy }
 }
 
 // Wire up whichever source this device has. Desktop needs no permission,
@@ -273,17 +288,38 @@ export async function enableDizzy() {
 export function armDizzy() {
   if (armed || typeof window === 'undefined') return
   armed = true
+  // Reachable from a console on the device (Safari -> Web Inspector):
+  // window.__dizzyState() reports whether motion access was granted,
+  // denied, or never answered. Exactly the question you cannot otherwise
+  // ask on a phone.
+  window.__dizzyState = dizzyState
   reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   if (window.matchMedia('(pointer: fine)').matches) {
     window.addEventListener('mousemove', onMouse, { passive: true })
   }
   const coarse = window.matchMedia('(pointer: coarse)').matches
   if (coarse && 'DeviceMotionEvent' in window) {
-    const once = () => {
-      document.removeEventListener('pointerup', once)
-      enableDizzy()
+    // iOS gives us exactly ONE prompt per site, ever, so it matters that
+    // the attempt lands. Two things make that more reliable:
+    //   - listen for click as well as pointerup; click is the event iOS
+    //     most consistently treats as a user gesture
+    //   - if the attempt ERRORS (not registered as a gesture, or the first
+    //     tap was on the mailto button and navigation got in the way),
+    //     KEEP the listener so a later tap can ask again. Removing it on
+    //     the first tap regardless was burning the only chance we get.
+    let asking = false
+    const attempt = async () => {
+      if (asking) return
+      asking = true
+      const ok = await enableDizzy()
+      asking = false
+      if (ok || permState === 'denied' || permState === 'unavailable') {
+        document.removeEventListener('pointerup', attempt)
+        document.removeEventListener('click', attempt)
+      }
     }
-    document.addEventListener('pointerup', once, { passive: true })
+    document.addEventListener('pointerup', attempt, { passive: true })
+    document.addEventListener('click', attempt, { passive: true })
   }
   document.addEventListener('visibilitychange', () => {
     // Resume on the GRANT, not on the current listener state: stopMotion()
