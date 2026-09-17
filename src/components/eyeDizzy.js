@@ -317,27 +317,24 @@ export function armDizzy() {
   }
   const coarse = window.matchMedia('(pointer: coarse)').matches
   if (coarse && 'DeviceMotionEvent' in window) {
-    // iOS gives us exactly ONE prompt per site, ever, so it matters that
-    // the attempt lands. Two things make that more reliable:
-    //   - listen for click as well as pointerup; click is the event iOS
-    //     most consistently treats as a user gesture
-    //   - if the attempt ERRORS (not registered as a gesture, or the first
-    //     tap was on the mailto button and navigation got in the way),
-    //     KEEP the listener so a later tap can ask again. Removing it on
-    //     the first tap regardless was burning the only chance we get.
+    // The prompt has to be up BEFORE anyone tries shaking, because a shake
+    // cannot ask for itself: detecting a shake is exactly what the
+    // permission gates. That chicken-and-egg is real and unavoidable, so
+    // we ask at the EARLIEST possible touch instead — pointerdown and
+    // touchstart fire at the start of the very first interaction, earlier
+    // than click. By the time anyone thinks to shake, the answer is in.
     let asking = false
+    const EVENTS = ['pointerdown', 'touchstart', 'pointerup', 'click']
     const attempt = async () => {
       if (asking) return
       asking = true
       const ok = await enableDizzy()
       asking = false
       if (ok || permState === 'denied' || permState === 'unavailable') {
-        document.removeEventListener('pointerup', attempt)
-        document.removeEventListener('click', attempt)
+        EVENTS.forEach((n) => document.removeEventListener(n, attempt))
       }
     }
-    document.addEventListener('pointerup', attempt, { passive: true })
-    document.addEventListener('click', attempt, { passive: true })
+    EVENTS.forEach((n) => document.addEventListener(n, attempt, { passive: true }))
   }
   document.addEventListener('visibilitychange', () => {
     // Resume on the GRANT, not on the current listener state: stopMotion()
