@@ -60,20 +60,39 @@ const BODIES = [
   { key: "droplet", fill: DROPLET_FILL },
   { key: "diamond", fill: DIA_FILL },
 ];
+// Two pacing sets. The INTRO (home page, while the design scene is running)
+// keeps the original deliberate pace — bob is "writing" during the show and
+// a blur there reads wrong. Everywhere else (page switches, other pages) it's
+// fast: the text is already part of the design, nobody needs to watch it.
+const PACE_SLOW = {
+  WAKE_MS: 780,        // the bloom (period -> face) at the new write head
+  IDLE_MS: 900,        // beat on the idle face before typing starts
+  CPS: 24,             // characters per second
+  FACE_MS: 560,        // face morph while typing
+  FACE_DRAIN_MS: 330,  // once the last character is down, drain faster
+  CHAR_SETTLE_MS: 170, // beat after the last character lands, before the gather
+  DOT_MS: 850,         // the gather (slide onto the period + collapse)
+  DOT_HOLD: 1200,      // how long the full stop rests
+  RELEASE_MS: 400,     // the TEXT fades fully around the resting period
+  LIFT_MS: 640,        // the dot glides across to the next write head
+  MOVE_MS: 700,        // the walk's duration before typing resumes
+};
+const PACE_FAST = {
+  WAKE_MS: 600,
+  IDLE_MS: 380,
+  CPS: 140,            // characters per second — very fast
+  FACE_MS: 300,
+  FACE_DRAIN_MS: 200,
+  CHAR_SETTLE_MS: 100,
+  DOT_MS: 700,
+  DOT_HOLD: 900,
+  RELEASE_MS: 300,
+  LIFT_MS: 520,
+  MOVE_MS: 520,
+};
 const BODY_MORPH_MS = 800;  // a body switch is a real morph, never a snap
-const WAKE_MS = 600;        // the bloom (period -> face) at the new write head
-const IDLE_MS = 380;        // beat on the idle face before typing starts
-const CPS = 140;            // characters per second — very fast
-const FACE_MS = 300;        // face morph while typing
-const FACE_DRAIN_MS = 200;  // once the last character is down, drain faster
-const CHAR_SETTLE_MS = 100; // beat after the last character lands, before the gather
-const DOT_MS = 700;         // the gather (slide onto the period + collapse)
-const DOT_HOLD = 900;       // how long the full stop rests
-const RELEASE_MS = 300;     // the TEXT fades fully around the resting period
-const LIFT_MS = 520;        // the dot glides across to the next write head
 const GLIDE_TAU = 34;       // ms; the write head's glide, so the caret never jumps
 const MOVE_TAU = 130;       // ms; the slowed glide while bob walks between paragraphs
-const MOVE_MS = 520;        // ms; the walk's duration before typing resumes
 
 // the desktop fit scaler puts `zoom: var(--fit)` on `body`: rect reads come
 // back in zoomed device px, while any px written back inside the zoomed
@@ -100,6 +119,10 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
   const doneAtMount = TYPED_ONCE.has(doneKey);
   const lastRunI = textsKey.length - 1;
   const lastRunChars = Math.max(0, textsKey[lastRunI].length - 1);
+  // the intro is playing → bob types at the original pace (he is part of the
+  // design show). Anywhere else → fast. Latched at mount: the pace must not
+  // change mid-run when the intro hands off.
+  const PACE = typeof window !== "undefined" && window.__bdsIntro ? PACE_SLOW : PACE_FAST;
 
   const shellRef = useRef(null);
   const lineRef = useRef(null);
@@ -294,7 +317,7 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
       // ---- phase machine -------------------------------------------------
       if (R.phase === "wake") {
         if (!R.wakeInit) { measureAll(); recalcDot(); R.wakeInit = true; }
-        const t = Math.min(1, (now - R.phaseT0) / WAKE_MS);
+        const t = Math.min(1, (now - R.phaseT0) / PACE.WAKE_MS);
         const e = smooth5(t);
         R.morph = { kind: "dot", dir: "out", t: e };
         R.bodyScale = R.endScale + (1 - R.endScale) * e;
@@ -309,9 +332,9 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
         }
       } else if (R.phase === "idle") {
         R.bodyFill = DATA.faces[R.faceIdx].color;
-        if (now - R.phaseT0 > IDLE_MS) setPhase("typing", now);
+        if (now - R.phaseT0 > PACE.IDLE_MS) setPhase("typing", now);
       } else if (R.phase === "typing") {
-        const want = Math.min(lastIdx, Math.floor(((now - R.phaseT0) / 1000) * CPS));
+        const want = Math.min(lastIdx, Math.floor(((now - R.phaseT0) / 1000) * PACE.CPS));
         R.chars = want;
         // the face walks the run's face list as the text advances; a switch
         // starts a real face->face morph that must LAND before the next beat
@@ -319,7 +342,7 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
         const beat = Math.floor((R.chars / Math.max(1, lastIdx)) * beats.length);
         const wantFace = beats[Math.min(beats.length - 1, beat)] - 1;
         if (R.morph && R.morph.kind === "face") {
-          const ms = R.chars >= lastIdx ? FACE_DRAIN_MS : FACE_MS;
+          const ms = R.chars >= lastIdx ? PACE.FACE_DRAIN_MS : PACE.FACE_MS;
           R.morph.t = Math.min(1, R.morph.t + dt / ms);
           if (R.morph.t >= 1) {
             R.faceIdx = R.morph.j; R.morph = null; R.holdT0 = now;
@@ -331,7 +354,7 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
         }
         if (R.chars >= lastIdx) {
           if (!R.charsDoneAt) R.charsDoneAt = now;
-          if (!R.morph && now - R.charsDoneAt >= CHAR_SETTLE_MS) {
+          if (!R.morph && now - R.charsDoneAt >= PACE.CHAR_SETTLE_MS) {
             if (R.run < runsRef.current.length - 1) {
               // more paragraphs to go: bob does NOT gather into the period —
               // he walks over to the next paragraph's write head and keeps
@@ -350,9 +373,9 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
         // the walk between paragraphs: bob stays a face the whole trip; the
         // caret's glide is slowed so the crossing reads as a real move
         R.bodyFill = DATA.faces[R.faceIdx].color;
-        if (now - R.phaseT0 > MOVE_MS) setPhase("typing", now);
+        if (now - R.phaseT0 > PACE.MOVE_MS) setPhase("typing", now);
       } else if (R.phase === "dot") {
-        const t = Math.min(1, (now - R.phaseT0) / DOT_MS);
+        const t = Math.min(1, (now - R.phaseT0) / PACE.DOT_MS);
         const e = smooth5(t);
         R.morph = { kind: "dot", dir: "in", t: e };
         R.bodyScale = 1 + (R.endScale - 1) * e;
@@ -369,7 +392,7 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
         // a single-paragraph scene never releases: release fades the TEXT
         // out (it is the prelude to a retype). Entering it once just to mark
         // done made the finished text blink out and back.
-        if (!R.done && R.run < runsRef.current.length - 1 && now - R.phaseT0 > DOT_HOLD) setPhase("release", now);
+        if (!R.done && R.run < runsRef.current.length - 1 && now - R.phaseT0 > PACE.DOT_HOLD) setPhase("release", now);
         // the last paragraph's dot has rested: this text is now "typed" for
         // the rest of the session, so a page switch restores it settled
         if (R.run >= runsRef.current.length - 1) TYPED_ONCE.add(doneKey);
@@ -380,7 +403,7 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
         R.bodyScale = R.endScale;
         R.bodyFill = TEXT_INK;
         R.inkK = 1;
-        if (now - R.phaseT0 > RELEASE_MS) {
+        if (now - R.phaseT0 > PACE.RELEASE_MS) {
           if (R.run >= runsRef.current.length - 1) {
             // the LAST paragraph: bob has become the final period — he rests
             // there. No retyping, no repeat. Register the text so a later
@@ -410,7 +433,7 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
         R.bodyScale = R.endScale;
         R.bodyFill = TEXT_INK;
         R.inkK = 1;
-        if (now - R.phaseT0 >= LIFT_MS) setPhase("wake", now);
+        if (now - R.phaseT0 >= PACE.LIFT_MS) setPhase("wake", now);
       }
 
       // ---- write head + bob placement ------------------------------------
@@ -472,13 +495,13 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
         const caretW = caretEl.offsetWidth || 2;
         let bx, by;
         if (R.phase === "dot" || R.phase === "dothold" || R.phase === "release") {
-          const e = R.phase === "dot" ? smooth5(Math.min(1, (now - R.phaseT0) / DOT_MS)) : 1;
+          const e = R.phase === "dot" ? smooth5(Math.min(1, (now - R.phaseT0) / PACE.DOT_MS)) : 1;
           bx = R.dotX0 + (R.dotPos.x - R.dotX0) * e;
           by = R.dotY0 + (R.dotPos.y - R.dotY0) * e;
         } else if (R.phase === "lift") {
           // the dot travels from the finished paragraph's full stop to the
           // new write head along an eased arc — a gentle lift, not a jump
-          const e = smooth5(Math.min(1, (now - R.phaseT0) / LIFT_MS));
+          const e = smooth5(Math.min(1, (now - R.phaseT0) / PACE.LIFT_MS));
           const h0 = els[0];
           const h0r = h0 ? rct(h0) : null;
           let wx2, wy2;
@@ -492,7 +515,7 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
           bx = R.liftFrom.x + (wx2 - R.liftFrom.x) * e;
           by = R.liftFrom.y + (wy2 - R.liftFrom.y) * e + arc;
         } else if (R.phase === "wake") {
-          const e = smooth5(Math.min(1, (now - R.phaseT0) / WAKE_MS));
+          const e = smooth5(Math.min(1, (now - R.phaseT0) / PACE.WAKE_MS));
           const spawnX = lineX + cx + caretW + R.gap + R.dotDia / 2;
           const rideX = lineX + cx + caretW + R.gap + B / 2;
           bx = spawnX + (rideX - spawnX) * e;
