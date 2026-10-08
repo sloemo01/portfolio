@@ -26,6 +26,16 @@
 /* during wake AND lift the recycled character spans must not show at all */
 .tb-scene[data-phase="wake"] #line .ch,
 .tb-scene[data-phase="lift"] #line .ch { opacity: 0; transition: none; }
+/* a scene restored after finishing once this session (see TYPED_ONCE in the
+   component) opens ALREADY SETTLED: every typed character is plain ink from
+   the first paint — no glow replay, no fade-in. Only a real reload retypes.
+   Targeting .ch.on (the spans the typing logic actually revealed) keeps the
+   literal period span dark — bob IS that period, a second dot must never
+   show. */
+.tb-scene[data-restored="1"] #line .ch.on {
+  opacity: 1;
+  animation: none;
+}
 
 /* hot ink: every character that lands flashes a glow and cools to plain */
 .tb-scene #line .ch { opacity: 0; transition: opacity 0.11s ease; }

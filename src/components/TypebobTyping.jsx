@@ -20,7 +20,7 @@
 //   - the demo body-switcher bar is removed
 //   - styles live in ./typebob.css, scoped under .tb-scene
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Stage from "./Stage";
 import DATA from "../data.json";
 import { smooth5, lerpColor, parseColor } from "../engine/geom";
@@ -39,6 +39,13 @@ const DEFAULT_FACES = [2, 2, 1, 17, 8, 11, 7, 9, 2, 14, 24, 21, 1];
 
 const TEXT_INK = "#f2f2f2";
 
+// texts that have finished typing ONCE in this JS session. Switching pages
+// unmounts/remounts the scene, but it must NOT retype what is already down —
+// only a real reload re-initializes this module and replays the typing.
+const TYPED_ONCE = new Set();
+// debug probe (read-only): inspect the registry from the console
+if (typeof window !== "undefined") window.__typedOnce = TYPED_ONCE;
+
 // every body from the bob app, with its own fill (kept from typebob; the
 // scene renders the plain circle unless a body morph is ever triggered)
 const BODIES = [
@@ -54,19 +61,19 @@ const BODIES = [
   { key: "diamond", fill: DIA_FILL },
 ];
 const BODY_MORPH_MS = 800;  // a body switch is a real morph, never a snap
-const WAKE_MS = 780;        // the bloom (period -> face) at the new write head
-const IDLE_MS = 900;        // beat on the idle face before typing starts
-const CPS = 24;             // characters per second
-const FACE_MS = 560;        // face morph while typing
-const FACE_DRAIN_MS = 330;  // once the last character is down, drain faster
-const CHAR_SETTLE_MS = 170; // beat after the last character lands, before the gather
-const DOT_MS = 850;         // the gather (slide onto the period + collapse)
-const DOT_HOLD = 1200;      // how long the full stop rests
-const RELEASE_MS = 400;     // the TEXT fades fully around the resting period
-const LIFT_MS = 640;        // the dot glides across to the next write head
+const WAKE_MS = 600;        // the bloom (period -> face) at the new write head
+const IDLE_MS = 380;        // beat on the idle face before typing starts
+const CPS = 140;            // characters per second — very fast
+const FACE_MS = 300;        // face morph while typing
+const FACE_DRAIN_MS = 200;  // once the last character is down, drain faster
+const CHAR_SETTLE_MS = 100; // beat after the last character lands, before the gather
+const DOT_MS = 700;         // the gather (slide onto the period + collapse)
+const DOT_HOLD = 900;       // how long the full stop rests
+const RELEASE_MS = 300;     // the TEXT fades fully around the resting period
+const LIFT_MS = 520;        // the dot glides across to the next write head
 const GLIDE_TAU = 34;       // ms; the write head's glide, so the caret never jumps
 const MOVE_TAU = 130;       // ms; the slowed glide while bob walks between paragraphs
-const MOVE_MS = 700;        // ms; the walk's duration before typing resumes
+const MOVE_MS = 520;        // ms; the walk's duration before typing resumes
 
 // the desktop fit scaler puts `zoom: var(--fit)` on `body`: rect reads come
 // back in zoomed device px, while any px written back inside the zoomed
@@ -86,6 +93,14 @@ const rct = (el) => {
 };
 
 export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces = DEFAULT_FACES, hostClass = "tagline", startDelay = 0, earlyOnRole = false }) {
+  // the run list — computed before the state initializers so a scene whose
+  // text already finished this session can OPEN on its settled pose
+  const textsKey = Array.isArray(texts) && texts.length ? texts : [text];
+  const doneKey = textsKey.join("\u0000");
+  const doneAtMount = TYPED_ONCE.has(doneKey);
+  const lastRunI = textsKey.length - 1;
+  const lastRunChars = Math.max(0, textsKey[lastRunI].length - 1);
+
   const shellRef = useRef(null);
   const lineRef = useRef(null);
   const caretRef = useRef(null);
@@ -94,13 +109,13 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
   const bobRef = useRef(null);
 
   const [state, setState] = useState({
-    phase: "wake",   // wake | idle | typing | dot | dothold | release
-    run: 0,
-    chars: 0,        // characters revealed (the final "." is never counted)
+    phase: doneAtMount ? "dothold" : "wake",   // wake | idle | typing | dot | dothold | release
+    run: doneAtMount ? lastRunI : 0,
+    chars: doneAtMount ? lastRunChars : 0,   // chars revealed (final "." never counted)
     faceIdx: 0,      // 0-based; 0 = face 1, the idle face every run opens on
-    morph: null,     // { kind: 'face', j, t } | { kind: 'dot', dir, t }
+    morph: doneAtMount ? { kind: "dot", dir: "in", t: 1 } : null,
     bodyScale: 1,
-    bodyFill: DATA.faces[0].color,
+    bodyFill: doneAtMount ? TEXT_INK : DATA.faces[0].color,
     dotR: 46,        // design units; recomputed per run from the real period
     dotsT: 0,        // ms since the held face landed (drives the typing bounce)
     bodyKey: "circle",   // the selected body
@@ -108,12 +123,16 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
     bodyT: 1,            // 0..1 progress of the body morph (1 = settled)
     gaze: { x: 0, y: 0 },
     blink: 0,
+    restored: doneAtMount,
   });
 
   const ref = useRef({
-    phase: "wake", phaseT0: performance.now(), run: 0, chars: 0, charsDoneAt: 0,
-    faceIdx: 0, morph: null, bodyScale: 1,
-    bodyFill: DATA.faces[0].color,
+    phase: doneAtMount ? "dothold" : "wake", phaseT0: performance.now(),
+    run: doneAtMount ? lastRunI : 0,
+    chars: doneAtMount ? lastRunChars : 0, charsDoneAt: 0,
+    faceIdx: 0, morph: doneAtMount ? { kind: "dot", dir: "in", t: 1 } : null, bodyScale: 1,
+    done: doneAtMount,
+    bodyFill: doneAtMount ? TEXT_INK : DATA.faces[0].color,
     bodyKey: "circle", bodyFrom: "circle", bodyT: 1,
     ringFillFrom: "#D9D9D9", ringFillTo: "#D9D9D9", ringFill: "#D9D9D9", inkK: 0,
     holdT0: 0,
@@ -123,13 +142,13 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
     bobX: 0, bobY: 0, dotX0: 0, dotY0: 0,
     dotPos: { x: 0, y: 0 }, dotDia: 3, dotOffX: 0, dotOffY: 0, dotR: 46, endScale: 0.09,
     liftFrom: { x: 0, y: 0 }, glowKey: "",
-    wakeInit: false,
+    wakeInit: doneAtMount,
+    restored: doneAtMount,
   });
 
   // the run list, readable from the rAF loop without re-arming it. `texts`
   // (array) makes ONE bob type several paragraphs in sequence: type, rest as
   // the period, lift off, type the next — no second bob spawns.
-  const textsKey = Array.isArray(texts) && texts.length ? texts : [text];
   const runsRef = useRef(textsKey.map((t) => ({ text: t, faces })));
   textsKey.forEach((t, i) => {
     if (runsRef.current[i]) {
@@ -206,8 +225,24 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
     R.dotPos = { x: pr.left + R.dotOffX - sr.left, y: br.bottom + R.dotOffY - sr.top };
   };
 
-  useEffect(() => {
-    const measure = () => { measureAll(); recalcDot(); };
+  // useLayoutEffect: a restored scene must be POSITIONED before the first
+  // paint (bob's initial transform parks him off-screen)
+  useLayoutEffect(() => {
+    const measure = () => {
+      measureAll(); recalcDot();
+      // a restored scene places its resting dot immediately (the loop is
+      // not ticking for it), re-anchoring on every resize
+      if (ref.current.restored) {
+        recalcDotPos();
+        ref.current.bobX = ref.current.dotPos.x;
+        ref.current.bobY = ref.current.dotPos.y;
+        const bobEl = bobRef.current;
+        if (bobEl) bobEl.style.transform = `translate(${ref.current.dotPos.x.toFixed(2)}px, ${ref.current.dotPos.y.toFixed(2)}px) translate(-50%, -50%)`;
+        // dotR/endScale were just measured for the first time: push them to
+        // the SVG so the resting dot renders at the period's real size
+        setState((s) => (s.restored ? { ...s, dotR: ref.current.dotR, bodyScale: ref.current.endScale } : s));
+      }
+    };
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
@@ -221,6 +256,14 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
     const loop = (now) => {
       const dt = Math.min(60, now - last);
       last = now;
+      // a restored scene (already typed this session) only runs its rAF for
+      // the resting dot's placement, never the phase machine
+      if (R.restored) {
+        const bobEl0 = bobRef.current;
+        if (bobEl0) bobEl0.style.transform = `translate(${R.bobX.toFixed(2)}px, ${R.bobY.toFixed(2)}px) translate(-50%, -50%)`;
+        raf = requestAnimationFrame(loop);
+        return;
+      }
       const run = runsRef.current[R.run % runsRef.current.length];
       const total = run.text.length;
       const lastIdx = total - 1;  // the period: bob becomes it
@@ -327,6 +370,9 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
         // out (it is the prelude to a retype). Entering it once just to mark
         // done made the finished text blink out and back.
         if (!R.done && R.run < runsRef.current.length - 1 && now - R.phaseT0 > DOT_HOLD) setPhase("release", now);
+        // the last paragraph's dot has rested: this text is now "typed" for
+        // the rest of the session, so a page switch restores it settled
+        if (R.run >= runsRef.current.length - 1) TYPED_ONCE.add(doneKey);
       } else if (R.phase === "release") {
         // the TEXT fades around the resting period; the dot itself stays put
         // and stays visible (it is bob — he does not blink out with the words)
@@ -337,8 +383,10 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
         if (now - R.phaseT0 > RELEASE_MS) {
           if (R.run >= runsRef.current.length - 1) {
             // the LAST paragraph: bob has become the final period — he rests
-            // there. No retyping, no repeat.
+            // there. No retyping, no repeat. Register the text so a later
+            // page switch remounts this scene straight into the settled pose.
             R.done = true;
+            TYPED_ONCE.add(doneKey);
             setPhase("dothold", now);
           } else {
             // remember where the dot is resting: the lift starts from exactly
@@ -522,6 +570,12 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
       }
       begin();
     };
+    if (R.restored) {
+      // already typed this session: nothing to start, no intro gate
+      return () => {
+        cancelAnimationFrame(raf);
+      };
+    }
     if (window.__bdsIntro) {
       // the intro is designing the site: bob types once the handoff lands.
       // On the home the tagline types EARLY: the moment the role
@@ -549,7 +603,7 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
   const caretOn = state.phase === "wake" || state.phase === "idle" || state.phase === "typing" || state.phase === "move";
 
   return (
-    <div className={"tb-scene " + hostClass} ref={shellRef} data-phase={state.phase} data-run={state.run} data-face={state.faceIdx} data-body={state.bodyKey}>
+    <div className={"tb-scene " + hostClass} ref={shellRef} data-phase={state.phase} data-run={state.run} data-face={state.faceIdx} data-body={state.bodyKey} data-restored={state.restored ? "1" : undefined}>
       {/* the write glow sits BEFORE #line in tree order: both are positioned
           siblings, so paint order is tree order — the text renders over the
           glow and stays crisp inside the pool of light */}
