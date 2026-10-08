@@ -1,0 +1,70 @@
+/* BobDesignsScene — the opening overlay: bob + the Figma cursor draw the site.
+   A fixed layer over the whole viewport (layout px math), so nothing clips at
+   the card's edges and the floating widgets can be drawn where they are. */
+.bobdesigns {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 80;
+  background: transparent;
+  cursor: pointer;
+  transition: opacity 0.55s ease;
+}
+.bobdesigns.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+.bobdesigns > svg.bds-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.bds-bob {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.bds-bob svg { display: block; width: 100%; height: 100%; }
+.bds-bob { filter: drop-shadow(0 6px 14px rgba(25, 24, 24, 0.16)); }
+/* the rig fades in only once the scene exists (is-live): the build waits
+   for the layout/widgets to settle, and an ungated fade-in left bob + the
+   cursor parked at the top-left corner during that wait on reloads */
+.bds-rig { opacity: 0; }
+.bobdesigns.is-live .bds-rig { animation: bds-in 0.35s ease 0.05s forwards; }
+@keyframes bds-in { to { opacity: 1; } }
+.bobdesigns.is-fix .bds-rig { opacity: 1; animation: none; }
+.bobdesigns.is-fix .bds-hint { display: none; }
+.bds-debug {
+  position: fixed;
+  left: 10px;
+  bottom: 10px;
+  z-index: 200;
+  margin: 0;
+  padding: 8px 10px;
+  background: rgba(0, 0, 0, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  color: #9dffb0;
+  font: 11px/1.45 ui-monospace, monospace;
+  white-space: pre-wrap;
+  pointer-events: none;
+}
+.bds-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(25, 24, 24, 0.38);
+  opacity: 0;
+  animation: bds-in 0.6s ease 1.2s forwards;
+  pointer-events: none;
+}

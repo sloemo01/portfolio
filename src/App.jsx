@@ -9,11 +9,24 @@ import WorkWithMeButton from './components/WorkWithMeButton.jsx'
 import { armDizzy, onDizzy, eyeOffsets, ovalShake, DIZZY } from './components/eyeDizzy.js'
 import AddToCartButton from './components/AddToCartButton.jsx'
 import NotFoundPage from './NotFoundPage.jsx'
+import TypebobTyping from './components/TypebobTyping.jsx'
+import BobDesignsScene from './components/BobDesignsScene.jsx'
 import { downloadComponent } from './components/downloads.js'
 import { SpotifyProvider, useSpotify } from './SpotifyPlayer.jsx'
 import PlayerOverlay from './PlayerOverlay.jsx'
 import { Analytics } from '@vercel/analytics/react'
 import { SpeedInsights } from '@vercel/speed-insights/react'
+
+// A fresh load (reload) ALWAYS lands on the main page: the intro designs
+// the home, and every other page assumes the intro already ran. Runs at
+// module scope, before React renders, so there is no flash of the deep
+// page and no race with the scene's mount. Client-side nav is untouched.
+try {
+  const h = window.location.hash.replace(/^#\/?/, '')
+  if (h && h !== 'home' && ['about', 'components', 'archive', 'contact'].includes(h)) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search + '#home')
+  }
+} catch { /* noop */ }
 
 // `getBoundingClientRect()` returns DEVICE px, but the desktop composition
 // scales `body` with `zoom: var(--fit)`. Any value we write back as an
@@ -306,10 +319,9 @@ function HomeCard({ hidden = false }) {
           <span className="name">sloemo</span>
           <span className="role">design · motion · code</span>
         </div>
-        <p className="tagline">
-          Hey, I design and build playful, tactile user interfaces, 3D
-          stuff and brand related works that you won't forget!
-        </p>
+        {/* the tagline types itself out (typebob rides the write head) —
+            it starts the moment design · motion · code has been designed */}
+        <TypebobTyping earlyOnRole text="Hey, I design and build playful, tactile user interfaces, 3D stuff and brand related works that you won't forget." />
         <div className="meta-row">
           <span className="meta">IN</span>
           <span className="meta">open to work</span>
@@ -325,7 +337,6 @@ const TOOLS = [
   { name: 'photoshop', src: 'https://cdn.jsdelivr.net/gh/devicons/devicon/icons/photoshop/photoshop-plain.svg' },
   { name: 'illustrator', src: 'https://cdn.jsdelivr.net/gh/devicons/devicon/icons/illustrator/illustrator-plain.svg' },
   { name: 'procreate', src: procreateSvg },
-  { name: 'blender', src: 'https://cdn.jsdelivr.net/gh/devicons/devicon/icons/blender/blender-original.svg' },
   { name: 'vs code', src: 'https://cdn.jsdelivr.net/gh/devicons/devicon/icons/vscode/vscode-original.svg' },
   { name: 'hermes agent', src: 'https://api.iconify.design/thesvg:nousresearch-hermes.svg' },
 ]
@@ -380,18 +391,15 @@ function AboutPage() {
         </h2>
       </div>
 
-      <p className="about-bio">
-        I'm Nehal Kanak, also known as sloemo — a designer and design
-        engineer working across design, code, and visual experimentation.
-        I take products from Figma to production, crafting interfaces,
-        interactions, and immersive web experiences with modern frontend
-        technologies, motion, WebGL, and 3D.
-      </p>
-      <p className="about-bio">
-        I'm also an illustrator, graphic designer, developer, and Blender
-        artist, with a focus on creating digital experiences where design
-        and technology feel seamlessly connected.
-      </p>
+      {/* both paragraphs type with ONE bob: it rides the first write head,
+          rests as its period, lifts off, then types the second paragraph */}
+      <TypebobTyping
+        hostClass="about-bio"
+        texts={[
+          "I'm Nehal Kanak, also known as sloemo. I'm a designer and design engineer, which mostly means I move between design, code, and visual experimentation. I take products from Figma to production (this portfolio was 80 percent made in figma), building interfaces, interactions, and immersive web experiences with modern frontend technologies, motion, WebGL, and 3D.",
+          "I'm also an illustrator, graphic designer, and developer. What connects all of it is the spot where design and technology meet: digital experiences where they feel like one thing.",
+        ]}
+      />
 
       <div className="about-stack">
         <span className="stack-label">app stack</span>
@@ -620,11 +628,11 @@ function ComponentsPage() {
         </h2>
       </div>
 
-      <p className="about-bio">
-        Small interactive pieces I've built — each one is a self-contained
-        experiment in motion, physics, and feel. Tap the eye to open one, or
-        download the source — every component is MIT licensed, free to use.
-      </p>
+      {/* the bio types itself out (typebob rides the write head) */}
+      <TypebobTyping
+        hostClass="about-bio"
+        text="Small interactive pieces I've built — each one is a self-contained experiment in motion, physics, and feel. Tap the eye to open one, or download the source — every component is MIT licensed, free to use."
+      />
 
       <div className="components-grid" ref={gridRef}>
         <div
@@ -818,10 +826,11 @@ function ArchivePage() {
         </h2>
       </div>
 
-      <p className="about-bio">
-        Design and motion skills I've collected — each one sharpens how my
-        agents design. Click the arrow to open the repository.
-      </p>
+      {/* the bio types itself out (typebob rides the write head) */}
+      <TypebobTyping
+        hostClass="about-bio"
+        text="Design and motion skills I've collected — each one sharpens how my agents design. Click the arrow to open the repository."
+      />
 
       <div className="archive-list">
         {SKILLS.map(({ author, skill, desc, repo, avatar }) => (
@@ -886,10 +895,11 @@ function ContactPage() {
         </a>
       </div>
 
-      <p className="about-bio">
-        Got a project, an idea, or just want to say hi? My inbox is always
-        open — drop a message and I'll get back to you.
-      </p>
+      {/* the bio types itself out (typebob rides the write head) */}
+      <TypebobTyping
+        hostClass="about-bio"
+        text="Got a project, an idea, or just want to say hi? My inbox is always open — drop a message and I'll get back to you."
+      />
 
       <form
         className="contact-form"
@@ -944,6 +954,10 @@ export default function App() {
   const navRef = useRef(null)
   const itemRefs = useRef([])
   const [glint, setGlint] = useState({ left: 0, width: 0 })
+  // hover preview: a low-opacity copy of the glint under the hovered item
+  const [ghost, setGhost] = useState({ left: 0, width: 0 })
+  const [ghostOn, setGhostOn] = useState(false)
+  const [ghostIdx, setGhostIdx] = useState(-1)
 
   useEffect(() => {
     const onHash = () => {
@@ -969,10 +983,10 @@ export default function App() {
   // subtly inside the item; the wide items make this nearly invisible).
   // Mobile: FLUSH — the items are ~71px wide, so a fixed 3px inset is
   // ~4% of the item and reads as "the glint's left edge doesn't align".
-  const placeGlint = useCallback(() => {
+  const measureItem = useCallback((i) => {
     const nav = navRef.current
-    const item = itemRefs.current[active]
-    if (!nav || !item) return
+    const item = itemRefs.current[i]
+    if (!nav || !item) return null
     const mobile = window.matchMedia('(max-width: 1400px)').matches
     const inset = mobile ? 0 : 3
     // LAYOUT-space measurement (offsetLeft/offsetWidth summed up to the
@@ -986,11 +1000,26 @@ export default function App() {
       left += node.offsetLeft
       node = node.offsetParent
     }
-    setGlint({
-      left: left + inset,
-      width: item.offsetWidth - inset * 2,
-    })
-  }, [active])
+    return { left: left + inset, width: item.offsetWidth - inset * 2 }
+  }, [])
+
+  const placeGlint = useCallback(() => {
+    const m = measureItem(active)
+    if (m) setGlint(m)
+  }, [active, measureItem])
+
+  // hover preview: parks a low-opacity copy of the glint under the item the
+  // pointer is over so the click's landing spot is predictable before you
+  // commit. Hovering the ACTIVE item shows nothing extra, and it clears
+  // whenever the page changes. Hover-capable pointers only.
+  const onItemEnter = useCallback((i) => {
+    if (window.matchMedia && !window.matchMedia("(hover: hover)").matches) return
+    if (i === active) { setGhostOn(false); setGhostIdx(-1); return }
+    const m = measureItem(i)
+    if (m) { setGhost(m); setGhostOn(true); setGhostIdx(i) }
+  }, [active, measureItem])
+  const onNavLeave = useCallback(() => { setGhostOn(false); setGhostIdx(-1) }, [])
+  useEffect(() => { setGhostOn(false); setGhostIdx(-1) }, [active])
 
   useLayoutEffect(() => {
     placeGlint()
@@ -1090,7 +1119,7 @@ export default function App() {
 
       {/* bottom nav bar — icons always visible, glossy indicator SLIDES to
           the active item on click */}
-      <nav className="nav-bar" ref={navRef} aria-label="site navigation">
+      <nav className="nav-bar" ref={navRef} aria-label="site navigation" onMouseLeave={onNavLeave}>
         <div className="nav-items">
           {NAV_ITEMS.map(({ icon: Icon, label }, i) => (
             <button
@@ -1099,8 +1128,9 @@ export default function App() {
                 itemRefs.current[i] = el
               }}
               type="button"
-              className={`nav-item${active === i ? ' is-active' : ''}`}
+              className={`nav-item${active === i ? ' is-active' : ''}${ghostOn && ghostIdx === i ? ' is-preview' : ''}`}
               onClick={() => navClick(i)}
+              onMouseEnter={() => onItemEnter(i)}
               title={label}
             >
               <Icon size={24} strokeWidth={1.6} />
@@ -1114,7 +1144,16 @@ export default function App() {
           style={{ left: glint.left, width: glint.width }}
           aria-hidden="true"
         />
+        {/* hover preview — the glint's low-opacity twin */}
+        <div
+          className={`nav-ghost${ghostOn ? ' is-on' : ''}`}
+          style={{ left: ghost.left, width: ghost.width }}
+          aria-hidden="true"
+        />
       </nav>
+
+      {/* the opening: bob + the cursor draw the site, then it hands off */}
+      <BobDesignsScene />
       </div>
       {/* Vercel Web Analytics. This is a HASH-routed SPA (#home, #about, …)
           and the insights script only auto-tracks pushState/popstate — a

@@ -442,7 +442,9 @@ export default function Water({ hidden = false }) {
     const lowEnd = (navigator.hardwareConcurrency || 8) <= 4
     const dpr = Math.min(window.devicePixelRatio || 1, lowEnd ? 1 : 1.25)
 
-    const { prog, err: perr } = makeProgram(gl, VERT_SRC, FRAG_TEMPLATE(RIPPLE_N))
+    const mk = makeProgram(gl, VERT_SRC, FRAG_TEMPLATE(RIPPLE_N))
+    let prog = mk.prog
+    const perr = mk.err
     if (!prog) { setErr((perr || 'shader error').slice(0, 200)); return }
     gl.useProgram(prog)
 
@@ -565,6 +567,19 @@ export default function Water({ hidden = false }) {
 
     const onLost = (e) => { e.preventDefault(); running = false; cancelAnimationFrame(raf) }
     const onRestored = () => {
+      // every GL resource died with the context: rebuild the program + the
+      // uniform table, or the resumed frames would draw with dead handles
+      try {
+        const r2 = makeProgram(gl, VERT_SRC, FRAG_TEMPLATE(RIPPLE_N))
+        if (r2.prog) {
+          prog = r2.prog
+          gl.useProgram(prog)
+          for (const name of ['uResolution', 'uTime', 'uSun', 'uPointer', 'uRipples', 'uDayT']) {
+            u[name] = gl.getUniformLocation(prog, name)
+          }
+          resize()
+        }
+      } catch { /* noop */ }
       running = true
       start = performance.now(); last = start
       raf = requestAnimationFrame(render)
@@ -635,8 +650,17 @@ export default function Water({ hidden = false }) {
     const card = document.querySelector('.card')
     if (card) ro.observe(card)
     window.addEventListener('resize', place)
-    // re-place once layout/fonts settle — the first run can see a stale rect
-    const t = setTimeout(place, 500)
+    // re-place once layout/fonts settle — the first run can see a stale rect.
+    // signal the design scene once this LATE placement has run: it waits for
+    // it before measuring (a fast reload could otherwise catch the pill a few
+    // px off and draw the top widgets' bounds wrong)
+    const t = setTimeout(() => {
+      place()
+      // performance.now(): the design scene compares this against its own
+      // performance.now() — Date.now() made the delta hugely negative and
+      // the guard burned every retry before its cap on each load
+      try { window.__bdsWidgetsSettled = performance.now() } catch { /* noop */ }
+    }, 500)
     window.addEventListener('load', place)
     return () => {
       ro.disconnect(); clearTimeout(t)

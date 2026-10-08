@@ -1,0 +1,92 @@
+/* typebob scene — ported from typebob/app/src/index.css, scoped under
+   .tb-scene so nothing leaks into the portfolio. The scene root also carries
+   the host slot's own class (.tagline) for its typography and margins; the
+   typed line simply inherits it. */
+
+.tb-scene {
+  position: relative;
+  --glow-rgb: 242 242 242;
+}
+
+/* stacked runs: finished paragraphs stay above the one being typed */
+.tb-scene .tb-run + .tb-run { margin-top: 0.85em; }
+
+/* the line: every character occupies its final slot from the first frame
+   (invisible), so the block NEVER reflows as characters arrive */
+.tb-scene #line {
+  position: relative;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  white-space: pre-wrap;
+  text-align: left;
+  transition: opacity 0.34s ease;
+}
+.tb-scene[data-phase="release"] #line { opacity: 0; }
+/* during wake AND lift the recycled character spans must not show at all */
+.tb-scene[data-phase="wake"] #line .ch,
+.tb-scene[data-phase="lift"] #line .ch { opacity: 0; transition: none; }
+
+/* hot ink: every character that lands flashes a glow and cools to plain */
+.tb-scene #line .ch { opacity: 0; transition: opacity 0.11s ease; }
+.tb-scene #line .ch.on {
+  opacity: 1;
+  animation: tb-ink-cool 1600ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+@keyframes tb-ink-cool {
+  0%   { text-shadow: 0 0 18px rgb(var(--glow-rgb) / 0.95), 0 0 7px rgb(255 255 255 / 0.6), 0 0 2px rgb(255 255 255 / 0.85); }
+  30%  { text-shadow: 0 0 14px rgb(var(--glow-rgb) / 0.6), 0 0 5px rgb(255 255 255 / 0.35); }
+  65%  { text-shadow: 0 0 10px rgb(var(--glow-rgb) / 0.24), 0 0 3px rgb(255 255 255 / 0.12); }
+  100% { text-shadow: 0 0 8px rgb(var(--glow-rgb) / 0), 0 0 2px rgb(var(--glow-rgb) / 0); }
+}
+
+/* zero-height baseline marker: its bottom edge rides the text baseline */
+.tb-scene #blm { display: inline-block; width: 0; height: 0; vertical-align: baseline; }
+
+/* the blinking write cursor — absolutely positioned, moved every frame so it
+   glides from slot to slot instead of jumping with the layout */
+.tb-scene #caret {
+  position: absolute; left: 0; top: 0;
+  width: max(2px, 0.07em); height: 1.1em;
+  opacity: 0; transition: opacity 0.18s ease;
+  will-change: transform;
+  pointer-events: none;
+}
+.tb-scene #caret.on { opacity: 1; }
+.tb-scene #caret i { display: block; width: 100%; height: 100%; background: #f2f2f2; }
+/* the blink is JS-driven (one shared phase also drives the cast glow), so
+   there is NO CSS animation on the bar's <i> */
+.tb-scene #caret.on i { filter: drop-shadow(0 0 0.06em rgb(var(--glow-rgb) / 0.7)); }
+
+/* the write glow: the caret bar CASTS a soft slab of light to its LEFT; JS
+   sizes it from the caret height each frame and pins its right edge at the
+   caret, so the light only falls left */
+.tb-scene #glow {
+  position: absolute; left: 0; top: 0;
+  width: 34px; height: 44px;   /* JS refines these from the caret height */
+  background: radial-gradient(ellipse 100% 100% at 100% 50%,
+    rgb(var(--glow-rgb) / 0.60) 0%,
+    rgb(var(--glow-rgb) / 0.22) 40%,
+    rgb(var(--glow-rgb) / 0.06) 68%,
+    rgb(var(--glow-rgb) / 0) 92%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+  pointer-events: none;
+  will-change: transform, width, height, filter;
+}
+.tb-scene #glow.on { opacity: 1; }
+
+/* bob — sized with the text (~1.45em), placed every frame as a centre
+   point. He never fades with the line: at the end of a run he IS the
+   resting period, and he stays visible the whole way to the next one */
+.tb-scene #bob {
+  position: absolute; left: 0; top: 0;
+  width: 1.45em;
+  aspect-ratio: 1 / 1;
+  will-change: transform;
+  pointer-events: none;
+  transform: translate(-9999px, -9999px) translate(-50%, -50%);
+}
+.tb-scene #bob svg { width: 100%; height: 100%; display: block; }
+.tb-scene #bob * { user-select: none; -webkit-user-select: none; }
