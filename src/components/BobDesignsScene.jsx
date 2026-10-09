@@ -430,7 +430,12 @@ export default function BobDesignsScene() {
       // the characters live in ONE inline wrapper: flex/grid containers keep
       // their layout no matter how the text is split
       const wrap = document.createElement("span");
-      wrap.style.whiteSpace = "pre";
+      // pre-wrap, NOT pre: all chars are in layout from the start (opacity 0
+      // → 1), so the wrap points are computed ONCE with the full text — the
+      // line breaks never move during the write. `pre` would refuse to wrap
+      // at all: on narrow phones the name overflowed the card and got
+      // clipped, then re-wrapped when the intro restored — a 34px jump.
+      wrap.style.whiteSpace = "pre-wrap";
       const spans = [];
       for (const ch of text) {
         const s = document.createElement("span");
