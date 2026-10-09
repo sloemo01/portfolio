@@ -322,7 +322,7 @@ function HomeCard({ hidden = false }) {
         </div>
         {/* the tagline types itself out (typebob rides the write head) —
             it starts the moment design · motion · code has been designed */}
-        <TypebobTyping earlyOnRole text="Hey, I design and build playful, tactile user interfaces, 3D stuff and brand related works that you won't forget." />
+        <TypebobTyping earlyOnRole text="hey, I design and build playful, tactile user interfaces, sometimes a little 3D stuff and brand related works. This portfolio was mostly made in figma and taken to code and the sea thing at the top here, it's webgl and it works according to your time." />
         <div className="meta-row">
           <span className="meta">India</span>
           <span className="meta">open to work</span>
