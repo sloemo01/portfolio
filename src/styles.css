@@ -1595,7 +1595,7 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  padding: 0 6.5% 5% 6.5%;
+  padding: 0 6.5% 6.5%;   /* bottom mirrors the sides — the meta row lifts */
   pointer-events: none;
 }
 
@@ -1629,6 +1629,14 @@ body {
   font-size: clamp(13px, 1.38cqw, 19px);    /* reduced ~15% from 1.63cqw */
   line-height: 1.55;
   color: rgba(242, 242, 242, 0.78);
+}
+/* desktop: the paragraph spans further right (46ch -> 62ch) so it fills
+   more of the card's width — the text block extends right, its left edge
+   stays put. Tablet/mobile are narrower than 62ch already, so untouched. */
+@media (min-width: 1401px) {
+  .tagline {
+    max-width: 62ch;
+  }
 }
 
 .meta-row {
