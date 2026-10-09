@@ -1664,7 +1664,7 @@ body {
     display: flex;
     flex-direction: column;
     aspect-ratio: auto;
-    width: 100%;          /* unified with about/archive/contact (was 90% → narrower) */
+    width: 100%;          /* unified with about/projects/contact (was 90% → narrower) */
     border-radius: 24px;
     /* Safari won't clip the GPU-composited WebGL canvas to border-radius;
        clip-path forces the clipping group so the top corners stay round */
@@ -2098,7 +2098,7 @@ body {
 
 /* ============ ARCHIVE PAGE ============
    Same dark rectangle — solid #151515, NO gradients */
-.archive-page {
+.projects-page {
   width: min(1150px, 90%);
   aspect-ratio: 1400 / 780;
   border-radius: clamp(20px, 3.14cqw, 44px);
@@ -2111,29 +2111,32 @@ body {
   color: #f2f2f2;
   overflow: hidden;
 }
-.archive-list {
+.projects-list {
   display: flex;
   flex-direction: column;
   gap: clamp(6px, 0.7cqw, 10px);
-  margin-top: auto;
+  /* top-aligned: the list flows under the bio like about/contact. It was
+     bottom-anchored when it held five toasts; with the projects it reads
+     better as content-from-the-top, negative space below. */
+  margin-top: 0;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #555555 transparent;
   padding-right: 4px;
 }
-.archive-list::-webkit-scrollbar {
+.projects-list::-webkit-scrollbar {
   width: 8px;
 }
-.archive-list::-webkit-scrollbar-track {
+.projects-list::-webkit-scrollbar-track {
   background: transparent;
 }
-.archive-list::-webkit-scrollbar-thumb {
+.projects-list::-webkit-scrollbar-thumb {
   background: #555555;
   border: 2px solid transparent;
   background-clip: content-box;
   border-radius: 999px;
 }
-.archive-toast {
+.projects-card {
   display: flex;
   align-items: center;
   gap: clamp(8px, 0.9cqw, 14px);
@@ -2143,10 +2146,10 @@ body {
   padding: clamp(7px, 0.8cqw, 12px) clamp(10px, 1.1cqw, 16px);
   transition: border-color 0.15s ease;
 }
-.archive-toast:hover {
+.projects-card:hover {
   border-color: #555555;
 }
-.archive-pfp {
+.projects-pfp {
   width: clamp(30px, 3.2cqw, 44px);
   height: clamp(30px, 3.2cqw, 44px);
   border-radius: 50%;
@@ -2154,25 +2157,25 @@ body {
   flex: none;
   object-fit: cover;
 }
-.archive-body {
+.projects-body {
   display: flex;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
 }
-.archive-author {
+.projects-author {
   font-size: clamp(10px, 1cqw, 14px);
   font-weight: 700;
   color: #ffffff;
 }
-.archive-skill {
+.projects-tag {
   font-size: clamp(8px, 0.8cqw, 11px);
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #a6a6a6;
 }
-.archive-desc {
+.projects-desc {
   font-size: clamp(9px, 0.86cqw, 12px);
   line-height: 1.35;
   color: rgba(242, 242, 242, 0.6);
@@ -2182,7 +2185,14 @@ body {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.archive-arrow {
+.projects-links {
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(6px, 0.6cqw, 9px);
+  flex: none;
+  margin-left: auto;
+}
+.projects-arrow {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2192,12 +2202,16 @@ body {
   border-radius: 50%;
   color: #ffffff;
   flex: none;
-  margin-left: auto;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
-.archive-arrow:hover {
+.projects-arrow:hover {
   background: #282828;
   border-color: #555555;
+}
+.projects-glyph {
+  width: clamp(15px, 1.5cqw, 20px);
+  height: clamp(15px, 1.5cqw, 20px);
+  opacity: 0.92;
 }
 
 /* ============ CONTACT PAGE ============
@@ -2412,13 +2426,13 @@ body {
 .contact-page > *:nth-child(2) { animation-delay: 0.1s; }
 .contact-page > *:nth-child(3) { animation-delay: 0.18s; }
 
-/* archive: same top-to-bottom cascade */
-.archive-page > * {
+/* projects: same top-to-bottom cascade */
+.projects-page > * {
   animation: progressive-blur 1.1s cubic-bezier(0.22, 0.9, 0.3, 1) both;
 }
-.archive-page > *:nth-child(1) { animation-delay: 0.02s; }
-.archive-page > *:nth-child(2) { animation-delay: 0.1s; }
-.archive-page > *:nth-child(3) { animation-delay: 0.18s; }
+.projects-page > *:nth-child(1) { animation-delay: 0.02s; }
+.projects-page > *:nth-child(2) { animation-delay: 0.1s; }
+.projects-page > *:nth-child(3) { animation-delay: 0.18s; }
 
 /* components: same top-to-bottom cascade (head → bio → cards).
    The GRID itself never animates filter — a filter on the grid (even
@@ -2514,7 +2528,7 @@ body {
 @media (min-width: 1401px) {
   .about-page,
   .contact-page,
-  .archive-page,
+  .projects-page,
   .components-page,
   .notfound-page {
     position: absolute;
@@ -2529,7 +2543,7 @@ body {
   .card > *,
   .about-page > *,
   .contact-page > *,
-  .archive-page > *,
+  .projects-page > *,
   .home-slot .card,
   .day-slider {
     animation: none !important;
@@ -2704,19 +2718,19 @@ body {
   }
 }
 
-/* ============ ARCHIVE PAGE — MOBILE ============ */
+/* ============ PROJECTS PAGE — MOBILE ============ */
 @media (max-width: 1400px) {
-  .archive-page {
+  .projects-page {
     width: 100%;
     aspect-ratio: auto;
     border-radius: 24px;
     padding: 20px 18px 22px;   /* identical to about/contact — predictable switching */
     gap: 12px;
   }
-  .archive-head {
+  .projects-head {
     margin-top: 0;
   }
-  .archive-list {
+  .projects-list {
     margin-top: 0;
     flex: 1 1 auto;
     min-height: 0;
@@ -2724,25 +2738,30 @@ body {
     max-height: none;
     gap: 4px;
   }
-  .archive-toast {
-    padding: 4px 10px;
+  .projects-card {
+    padding: 10px;
     gap: 8px;
     border-radius: 12px;
+    align-items: flex-start;
   }
-  .archive-pfp {
+  .projects-links {
+    gap: 5px;
+    margin-top: 2px;
+  }
+  .projects-pfp {
     width: 26px;
     height: 26px;
   }
-  .archive-author {
+  .projects-author {
     font-size: 12px;
   }
-  .archive-skill {
+  .projects-tag {
     font-size: 8px;
   }
-  .archive-desc {
+  .projects-desc {
     display: -webkit-box;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 3;
     font-size: 9px;
     line-height: 1.3;
     margin-top: 0;
@@ -2799,7 +2818,7 @@ body {
 @media (max-width: 1400px) {
   .card,
   .about-page,
-  .archive-page,
+  .projects-page,
   .contact-page,
   .notfound-page {
     /* hard unified height: the card is FIXED, same value for all four pages.
@@ -2809,7 +2828,7 @@ body {
     overflow: hidden;
   }
   .components-page {
-    height: min(680px, calc(100svh - 192px));   /* unified with about/archive/contact */
+    height: min(680px, calc(100svh - 192px));   /* unified with about/projects/contact */
     overflow: hidden;
   }
   /* the grid must NOT scroll or mask — a mask would fade the expanded
@@ -2844,7 +2863,7 @@ body {
 }
 
 /* ============ COMPONENTS PAGE ============
-   Same dark rectangle as about/archive/contact — solid #151515, NO gradients.
+   Same dark rectangle as about/projects/contact — solid #151515, NO gradients.
    Each component lives in a smaller rectangle card. */
 .components-page {
   --page-radius: clamp(20px, 3.14cqw, 44px);   /* shared with the expanded card */
@@ -3774,7 +3793,7 @@ body {
     width: 100%;
     aspect-ratio: auto;
     border-radius: 24px;
-    padding: 20px 18px 22px;   /* identical to about/archive/contact */
+    padding: 20px 18px 22px;   /* identical to about/projects/contact */
     gap: 12px;
     position: relative;   /* containing block for the morphing card (mobile only) */
   }
@@ -4264,7 +4283,7 @@ body {
 @media (min-width: 769px) and (max-width: 1400px) {
   .card,
   .about-page,
-  .archive-page,
+  .projects-page,
   .contact-page,
   .notfound-page,
   .components-page {
@@ -4272,14 +4291,14 @@ body {
     margin-left: auto;
     margin-right: auto;
     /* SAME height for every page — the unified mobile height, so
-       about / archive / contact / components are identical
-       rectangles (the archive height:auto override is gone) */
+       about / projects / contact / components are identical
+       rectangles (the projects height:auto override is gone) */
     height: min(680px, calc(100svh - 192px));
   }
-  /* archive: if the toasts ever exceed the unified height, scroll
+  /* projects: if the cards ever exceed the unified height, scroll
      INSIDE the rectangle instead of clipping or growing — the page
      stays the same size as about/contact */
-  .archive-list {
+  .projects-list {
     overflow-y: auto;
   }
   .nav-bar {

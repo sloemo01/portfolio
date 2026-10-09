@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Home, User, Component, Archive, Mail, Eye, X, Download } from 'lucide-react'
+import { Home, User, Component, FolderOpen, Mail, Eye, X, Download, Package } from 'lucide-react'
 import photo from './assets/photo.png'
 import procreateSvg from './assets/procreate.svg'
+import bobPng from './assets/bob.png'
 import Water from './Water.jsx'
 import WaterButton, { buttonSvgUri } from './components/WaterButton.jsx'
 import PenSlider, { PenIcon, TrackChevrons, SlideToDesign } from './components/PenSlider.jsx'
@@ -23,7 +24,7 @@ import { SpeedInsights } from '@vercel/speed-insights/react'
 // page and no race with the scene's mount. Client-side nav is untouched.
 try {
   const h = window.location.hash.replace(/^#\/?/, '')
-  if (h && h !== 'home' && ['about', 'components', 'archive', 'contact'].includes(h)) {
+  if (h && h !== 'home' && ['about', 'components', 'projects', 'contact'].includes(h)) {
     window.history.replaceState(null, '', window.location.pathname + window.location.search + '#home')
   }
 } catch { /* noop */ }
@@ -52,7 +53,7 @@ const NAV_ITEMS = [
   { icon: Home, label: 'home' },
   { icon: User, label: 'about' },
   { icon: Component, label: 'components' },
-  { icon: Archive, label: 'archive' },
+  { icon: FolderOpen, label: 'projects' },
   { icon: Mail, label: 'contact me' },
 ]
 
@@ -343,41 +344,14 @@ const TOOLS = [
 
 const LANGS = ['python', 'html', 'css', 'java', 'javascript', 'react', 'sql', 'c++']
 
-const SKILLS = [
+const PROJECTS = [
   {
-    author: 'emilkowalski',
-    skill: 'improve-animations',
-    desc: 'Surveys a codebase\'s animation and motion code as a senior motion advisor, then produces prioritized audits and self-contained implementation plans.',
-    repo: 'https://github.com/emilkowalski/skills',
-    avatar: 'https://github.com/emilkowalski.png?size=80',
-  },
-  {
-    author: 'shadcn',
-    skill: 'improve',
-    desc: 'Surveys any codebase as a senior advisor and produces prioritized, self-contained implementation plans for other agents to execute.',
-    repo: 'https://github.com/shadcn/improve',
-    avatar: 'https://github.com/shadcn.png?size=80',
-  },
-  {
-    author: 'nextlevelbuilder',
-    skill: 'ui-ux-pro-max',
-    desc: 'Comprehensive UI/UX design intelligence — 50+ styles, 97 palettes, 119 UX guidelines and 9 technology stacks for professional interfaces.',
-    repo: 'https://github.com/nextlevelbuilder/ui-ux-pro-max-skill',
-    avatar: 'https://github.com/nextlevelbuilder.png?size=80',
-  },
-  {
-    author: 'wshobson',
-    skill: 'interaction-design',
-    desc: 'Designs and implements microinteractions, motion design, transitions and user feedback patterns for delightful user experiences.',
-    repo: 'https://github.com/wshobson/agents',
-    avatar: 'https://github.com/wshobson.png?size=80',
-  },
-  {
-    author: 'Leonxlnx',
-    skill: 'taste-skill',
-    desc: 'Senior UI/UX frontend skill that enforces anti-slop design decisions, motion quality and architecture discipline for landing pages and portfolios.',
-    repo: 'https://github.com/Leonxlnx/taste-skill',
-    avatar: 'https://github.com/Leonxlnx.png?size=80',
+    name: 'bob',
+    tag: 'character · react library',
+    desc: 'A morphing character with 24 faces, built from Figma and published to npm. Every transition between faces is a real SVG shape morph. It opens this portfolio: bob rides the cursor and designs the site, then types it.',
+    repo: 'https://github.com/sloemo01/bob',
+    pkg: 'https://www.npmjs.com/package/@sloemo/bob',
+    avatar: bobPng,
   },
 ]
 
@@ -814,54 +788,62 @@ function ComponentsPage() {
   )
 }
 
-function ArchivePage() {
+function ProjectsPage() {
   return (
-    <div className="archive-page">
+    <div className="projects-page">
       <div className="about-head">
-        <span className="about-kicker">archive</span>
+        <span className="about-kicker">projects</span>
         <h2 className="about-title">
-          Skills worth
+          Things I built
           <br />
-          keeping
+          and shipped
         </h2>
       </div>
 
       {/* the bio types itself out (typebob rides the write head) */}
       <TypebobTyping
         hostClass="about-bio"
-        text="Design and motion skills I've collected — each one sharpens how my agents design. Click the arrow to open the repository."
+        text="Selected work — built end to end, from the first Figma frame to a production build. Source is open; go click around."
       />
 
-      <div className="archive-list">
-        {SKILLS.map(({ author, skill, desc, repo, avatar }) => (
-          <div className="archive-toast" key={skill}>
-            <img className="archive-pfp" src={avatar} alt={author} />
-            <div className="archive-body">
-              <span className="archive-author">{author}</span>
-              <span className="archive-skill">{skill}</span>
-              <p className="archive-desc">{desc}</p>
+      <div className="projects-list">
+        {PROJECTS.map(({ name, tag, desc, repo, pkg, avatar }) => (
+          <div className="projects-card" key={name}>
+            <img className="projects-pfp" src={avatar} alt={name} />
+            <div className="projects-body">
+              <span className="projects-author">{name}</span>
+              <span className="projects-tag">{tag}</span>
+              <p className="projects-desc">{desc}</p>
             </div>
-            <a
-              className="archive-arrow"
-              href={repo}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`Open ${skill} repository`}
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+            <div className="projects-links">
+              <a
+                className="projects-arrow"
+                href={repo}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Open the ${name} repository`}
+                title="source on github"
               >
-                <path d="M5 12h14" />
-                <path d="m12 5 7 7-7 7" />
-              </svg>
-            </a>
+                <img
+                  className="projects-glyph"
+                  src="https://cdn.simpleicons.org/github/ffffff"
+                  alt=""
+                />
+              </a>
+              {pkg ? (
+                <a
+                  className="projects-arrow"
+                  href={pkg}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`Open ${name} on npm`}
+                  title="npm package"
+                >
+                  <Package size={17} strokeWidth={2} />
+                </a>
+              ) : null}
+
+            </div>
           </div>
         ))}
       </div>
@@ -930,11 +912,11 @@ function ContactPage() {
 }
 
 export default function App() {
-  // ---- hash routing: #home #about #components #archive #contact ----
+  // ---- hash routing: #home #about #components #projects #contact ----
   // any other hash (#xyz, #/nope, stale bookmarks) → the 404 page.
   // The hash drives BOTH states: active (the visible page) and route
   // (the 404 flag). Nav clicks write the hash; hashchange syncs both.
-  const ROUTES = { home: 0, about: 1, components: 2, archive: 3, contact: 4 }
+  const ROUTES = { home: 0, about: 1, components: 2, projects: 3, contact: 4 }
   const parseHash = () => {
     const h = window.location.hash.replace(/^#\/?/, '')
     // bare URL (no hash — e.g. the Spotify OAuth redirect back) = home;
@@ -973,7 +955,7 @@ export default function App() {
   // in sync so the 404's "back home" buttons and the nav agree)
   const navClick = (i) => {
     setActive(i)
-    const label = NAV_ITEMS[i].label.replace(/[^a-z]/g, '') // home about components archive contact
+    const label = NAV_ITEMS[i].label.replace(/[^a-z]/g, '') // home about components projects contact
     window.location.hash = label === 'contactme' ? 'contact' : label
   }
 
@@ -1113,7 +1095,7 @@ export default function App() {
       </div>
       {active === 1 ? <AboutPage /> : null}
       {active === 2 ? <ComponentsPage /> : null}
-      {active === 3 ? <ArchivePage /> : null}
+      {active === 3 ? <ProjectsPage /> : null}
       {active === 4 ? <ContactPage /> : null}
       {route === '404' ? <NotFoundPage /> : null}
 
