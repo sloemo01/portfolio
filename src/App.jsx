@@ -2,7 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Home, User, Component, FolderOpen, Mail, Eye, X, Download, Package } from 'lucide-react'
 import photo from './assets/photo.png'
 import procreateSvg from './assets/procreate.svg'
-import bobPng from './assets/bob.png'
 import Water from './Water.jsx'
 import WaterButton, { buttonSvgUri } from './components/WaterButton.jsx'
 import PenSlider, { PenIcon, TrackChevrons, SlideToDesign } from './components/PenSlider.jsx'
@@ -11,6 +10,7 @@ import { armDizzy, onDizzy, eyeOffsets, ovalShake, DIZZY } from './components/ey
 import AddToCartButton from './components/AddToCartButton.jsx'
 import NotFoundPage from './NotFoundPage.jsx'
 import TypebobTyping from './components/TypebobTyping.jsx'
+import BobFace from './components/BobFace.jsx'
 import BobDesignsScene from './components/BobDesignsScene.jsx'
 import { downloadComponent } from './components/downloads.js'
 import { SpotifyProvider, useSpotify } from './SpotifyPlayer.jsx'
@@ -351,7 +351,6 @@ const PROJECTS = [
     desc: 'A morphing character with 24 faces, built from Figma and published to npm. Every transition between faces is a real SVG shape morph. It opens this portfolio: bob rides the cursor and designs the site, then types it.',
     repo: 'https://github.com/sloemo01/bob',
     pkg: 'https://www.npmjs.com/package/@sloemo/bob',
-    avatar: bobPng,
   },
 ]
 
@@ -807,9 +806,9 @@ function ProjectsPage() {
       />
 
       <div className="projects-list">
-        {PROJECTS.map(({ name, tag, desc, repo, pkg, avatar }) => (
+        {PROJECTS.map(({ name, tag, desc, repo, pkg }) => (
           <div className="projects-card" key={name}>
-            <img className="projects-pfp" src={avatar} alt={name} />
+            <BobFace />
             <div className="projects-body">
               <span className="projects-author">{name}</span>
               <span className="projects-tag">{tag}</span>
