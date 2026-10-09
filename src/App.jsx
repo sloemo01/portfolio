@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Home, User, Component, FolderOpen, Mail, Eye, X, Download, Package } from 'lucide-react'
+import { Home, User, Component, FolderOpen, Mail, Eye, X, Download, Package, FileText } from 'lucide-react'
 import photo from './assets/photo.png'
 import procreateSvg from './assets/procreate.svg'
 import Water from './Water.jsx'
@@ -308,11 +308,22 @@ function HomeCard({ hidden = false }) {
         </a>
       </div>
 
-      {/* work with me — bottom right, eyes follow the cursor */}
-      <a className="work-with-me" href="mailto:sloemodzn@gmail.com">
-        <FollowEyes />
-        <span>work with me</span>
-      </a>
+      {/* bottom right: view resume (secondary) + work with me (primary) */}
+      <div className="card-actions">
+        <a
+          className="view-resume"
+          href="/Nehal-Kanak-Resume.pdf"
+          target="_blank"
+          rel="noreferrer"
+        >
+          <FileText size={15} strokeWidth={2} />
+          <span>view resume</span>
+        </a>
+        <a className="work-with-me" href="mailto:sloemodzn@gmail.com">
+          <FollowEyes />
+          <span>work with me</span>
+        </a>
+      </div>
 
       {/* content */}
       <div className="content">

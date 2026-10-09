@@ -388,12 +388,49 @@ body {
   height: 30px;
 }
 
-/* ============ WORK WITH ME (bottom right, eyes follow cursor) ============ */
-.work-with-me {
+/* ============ CARD ACTIONS (bottom right: view resume + work with me) ==== */
+.card-actions {
   position: absolute;
   right: 2.6%;   /* 60% further right than before — on the socials' line */
   bottom: 5%;
   z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 16px;   /* wider than the 14px hover ring, so the two never touch */
+}
+
+/* view resume — secondary ghost pill beside the primary white one */
+.view-resume {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;   /* exact match for .work-with-me (30px eyes + 14px padding) */
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 242, 242, 0.32);
+  background: rgba(242, 242, 242, 0.05);
+  color: var(--paper);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.view-resume:hover {
+  transform: translateY(-2px);
+  border-color: rgba(242, 242, 242, 0.55);
+  background: rgba(242, 242, 242, 0.1);
+}
+
+.view-resume:active {
+  transform: translateY(0);
+}
+
+/* work with me — the primary pill; relative so its hover ring anchors here */
+.work-with-me {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1554,7 +1591,7 @@ body {
    animation must be killed too, or the text never hides. */
 .card.is-player .photo-tile,
 .card.is-player .home-socials,
-.card.is-player .work-with-me,
+.card.is-player .card-actions,
 .card.is-player .content {
   animation: none;
   opacity: 0;
@@ -1744,16 +1781,36 @@ body {
     height: 22px;
   }
 
-  /* mobile: work-with-me bottom LEFT — same spacing as desktop, mirrored
-     (desktop right 2.6% / bottom 5% → mobile left 2.6% / bottom 5%) */
-  .work-with-me {
+  /* mobile: the action stack bottom LEFT — work with me keeps its corner,
+     view resume sits above it (a row would run into the socials) */
+  .card-actions {
     left: 3.6%;   /* 0.5% left of the 4.1% position */
     right: auto;
     bottom: 3.6%;   /* bottom gap = left gap — unified */
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;   /* clears the wwm hover ring above it */
+    touch-action: manipulation;   /* no 300ms tap delay */
+  }
+
+  .work-with-me {
     padding: 7px 13px;
     font-size: 13px;
     gap: 8px;
     touch-action: manipulation;   /* no 300ms tap delay */
+  }
+
+  .view-resume {
+    height: 40px;   /* matches the mobile pill (26px eyes + 14px padding) */
+    padding: 0 14px;
+    font-size: 12.5px;
+    gap: 6px;
+    touch-action: manipulation;
+  }
+
+  .view-resume svg {
+    width: 13px;
+    height: 13px;
   }
 
   .follow-eye {

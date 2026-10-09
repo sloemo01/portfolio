@@ -62,6 +62,7 @@ const BEATS = [
   { id: "name", sel: ".name", mode: "write", ph: [0, 0, 360] },
   { id: "role", sel: ".role", mode: "write", ph: [0, 0, 800] },
   { id: "meta", sel: ".meta-row", mode: "write", ph: [0, 0, 880] },
+  { id: "resume", sel: ".view-resume", mode: "edge", ph: [350, 210, 620] },
   { id: "wwm", sel: ".work-with-me", mode: "edge", ph: [350, 210, 620] },
   { id: "socials", sel: ".home-socials", mode: "edge", ph: [300, 0, 280] },
   { id: "nav", sel: ".nav-bar", mode: "edge", ph: [420, 0, 0] },
@@ -462,6 +463,11 @@ export default function BobDesignsScene() {
         Array.from(el.querySelectorAll(".split-flap-text__tile")).forEach((t, i) => mkFade(b.craft, t, i * 50, 160));
       } else if (b.id === "wwm") {
         Array.from(el.querySelectorAll(".follow-eye-oval, .follow-glint")).forEach((n) => mkFade(b.craft, n, 50, 200));
+        const lbl = Array.from(el.querySelectorAll("span")).find((s) => s.textContent.trim().length > 0);
+        mkChars(b.craft, lbl, 210);
+      } else if (b.id === "resume") {
+        // the sheet icon fades in first, then the label writes under the pen
+        Array.from(el.querySelectorAll("svg")).forEach((n) => mkFade(b.craft, n, 50, 200));
         const lbl = Array.from(el.querySelectorAll("span")).find((s) => s.textContent.trim().length > 0);
         mkChars(b.craft, lbl, 210);
       } else if (b.id === "socials") {
