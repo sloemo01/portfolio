@@ -1,7 +1,7 @@
 /* sloemo portfolio — offline service worker
    Caches the app shell so an offline reload still boots the app
    (which then shows the custom 404 page via navigator.onLine). */
-const CACHE = 'sloemo-v1'
+const CACHE = 'sloemo-v2'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -34,8 +34,12 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone()
-          caches.open(CACHE).then((c) => c.put('/', copy))
+          // only the app shell goes under '/'; other navigations (e.g. the
+          // resume pdf) must not overwrite the offline shell cache
+          if (url.pathname === '/') {
+            const copy = res.clone()
+            caches.open(CACHE).then((c) => c.put('/', copy))
+          }
           return res
         })
         .catch(() => caches.match('/'))
