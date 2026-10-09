@@ -324,7 +324,7 @@ function HomeCard({ hidden = false }) {
             it starts the moment design · motion · code has been designed */}
         <TypebobTyping earlyOnRole text="Hey, I design and build playful, tactile user interfaces, 3D stuff and brand related works that you won't forget." />
         <div className="meta-row">
-          <span className="meta">IN</span>
+          <span className="meta">India</span>
           <span className="meta">open to work</span>
           <span className="meta">2026</span>
         </div>
