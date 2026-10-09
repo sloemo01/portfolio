@@ -317,7 +317,7 @@ function HomeCard({ hidden = false }) {
       {/* content */}
       <div className="content">
         <div className="name-block">
-          <span className="name">sloemo</span>
+          <span className="name">Nehal &ldquo;Sloemo&rdquo; Kanak</span>
           <span className="role">design · motion · code</span>
         </div>
         {/* the tagline types itself out (typebob rides the write head) —
