@@ -74,8 +74,7 @@ const PACE_SLOW = {
   WAKE_MS: 780,        // the bloom (period -> face) at the new write head
   IDLE_MS: 900,        // beat on the idle face before typing starts
   CPS: 24,             // characters per second
-  FACE_PER_MIN: 170,   // shortest per-face budget of the tour (morph + beat)
-  FACE_PER_MAX: 520,   // longest per-face budget when the text is slow
+  FACE_MIN_MS: 150,    // shortest budget one face gets (morph + beat)
   CHAR_SETTLE_MS: 170, // beat after the last character lands, before the gather
   DOT_MS: 850,         // the gather (slide onto the period + collapse)
   DOT_HOLD: 1200,      // how long the full stop rests
@@ -86,9 +85,8 @@ const PACE_SLOW = {
 const PACE_FAST = {
   WAKE_MS: 600,
   IDLE_MS: 380,
-  CPS: 140,            // characters per second — very fast
-  FACE_PER_MIN: 110,   // shortest per-face budget of the tour (morph + beat)
-  FACE_PER_MAX: 300,   // longest per-face budget when the text is slow
+  CPS: 140,            // characters per second
+  FACE_MIN_MS: 95,     // shortest budget one face gets (morph + beat)
   CHAR_SETTLE_MS: 100,
   DOT_MS: 700,
   DOT_HOLD: 900,
@@ -177,6 +175,7 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
                    // -2 = no tour (degenerate text), type straight through
     faceMs: 300,   // current face->face morph duration (armed per run)
     holdMs: 60,    // current beat between morphs (armed per run)
+    rate: 140,     // effective chars/sec for this run (see armTour)
   });
 
   // the run list, readable from the rAF loop without re-arming it. `texts`
@@ -285,18 +284,26 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
     let raf, last = performance.now();
     const R = ref.current;
     const setPhase = (p, now) => { R.phase = p; R.phaseT0 = now; };
-    // Arm the face tour for a run: every face of run.faces gets a slice of
-    // the paragraph's typing time, so the 24 faces span the text — a morph is
-    // ~60% of a slice, the rest is the beat where the face reads. Clamped so
-    // a face is never a blur (fast pages) nor a drag (very slow text).
+    // Arm the face tour for a run. The tour and the typing share ONE
+    // duration: every face of run.faces gets an equal slice of the run's
+    // time (a morph is ~60% of a slice, the rest is the beat where the face
+    // reads), and the character walk is paced to that same duration — so bob
+    // morphs THROUGH the typing and the last face lands with the last
+    // character. When the natural typing time is shorter than the tour needs
+    // (a face must never be a blur), the typing stretches to the tour —
+    // not the other way around: morphing after the text has ended looks
+    // broken, typing a beat slower does not.
     const armTour = (runObj) => {
       const li = Math.max(0, runObj.text.length - 1);
       R.q = -1;
       R.holdT0 = 0;
-      if (li === 0 || !runObj.faces.length) { R.q = -2; return; }
-      const budget = ((li / PACE.CPS) * 1000) / runObj.faces.length;
-      const perFace = Math.max(PACE.FACE_PER_MIN, Math.min(PACE.FACE_PER_MAX, budget));
-      R.faceMs = Math.max(90, Math.round(perFace * 0.6));
+      if (li === 0 || !runObj.faces.length) { R.q = -2; R.rate = PACE.CPS; return; }
+      const n = runObj.faces.length;
+      const natural = (li / PACE.CPS) * 1000;
+      const total = Math.max(natural, n * PACE.FACE_MIN_MS);
+      R.rate = li / (total / 1000);
+      const perFace = total / n;
+      R.faceMs = Math.max(60, Math.min(560, Math.round(perFace * 0.6)));
       R.holdMs = Math.max(20, perFace - R.faceMs);
     };
 
@@ -358,7 +365,7 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
         R.bodyFill = DATA.faces[R.faceIdx].color;
         if (now - R.phaseT0 > PACE.IDLE_MS) { armTour(run); setPhase("typing", now); }
       } else if (R.phase === "typing") {
-        const want = Math.min(lastIdx, Math.floor(((now - R.phaseT0) / 1000) * PACE.CPS));
+        const want = Math.min(lastIdx, Math.floor(((now - R.phaseT0) / 1000) * R.rate));
         R.chars = want;
         // ---- the 24-face tour -------------------------------------------
         // Every face in the run's list is shown once — each a real morph that
