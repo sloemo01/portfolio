@@ -1047,8 +1047,12 @@ export default function App() {
       const cardW =
         card && card.offsetWidth ? card.offsetWidth : Math.min(1150, avail * 0.9)
       const required = CHROME + cardW * CARD_ASPECT
-      // 1px of headroom: any overflow at all would show a scrollbar
-      const s = Math.min(1, (window.innerHeight - 1) / required)
+      // 1px of headroom: any overflow at all would show a scrollbar.
+      // SCALE_CAP reins in the composition on big PC windows (where it
+      // would otherwise sit at 100%): everything shrinks by the same
+      // factor, so all proportions hold — it just breathes more.
+      const SCALE_CAP = 0.93
+      const s = Math.min(SCALE_CAP, (window.innerHeight - 1) / required)
       if (s < 0.999) {
         html.style.setProperty('--fit', String(s))
         document.body.classList.add('is-scaled')
