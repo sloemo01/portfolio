@@ -31,17 +31,11 @@ const VB = DATA.viewBox;
 
 const DEFAULT_TEXT =
   "Hey, I design and build playful, tactile user interfaces, 3D stuff and brand related works that you won't forget.";
-// THE FACE TOUR (1-based, all 24 faces exactly once). A run opens on face 1
-// (idle); the moment typing begins bob morphs into face 2 (three dots) to
-// announce he is typing, then walks the whole catalogue — one real face->face
-// morph per face, each landing before the next starts, so no face is ever
-// skipped. The final "." is bob's — never typed out.
-const DEFAULT_FACES = [
-  2,
-  17, 8, 11, 7, 9, 14, 24, 21, 1,
-  3, 4, 5, 6, 10, 12, 13, 15, 16, 18, 19, 20, 23,
-  22,   // closes on the check — done
-];
+// face numbers are 1-based. A run OPENS on face 1 (idle) and the moment
+// typing begins the list below takes over — every list starts with [2, 2],
+// so the first switch is idle -> TYPING face (three dots). The final "."
+// is bob's — never typed out.
+const DEFAULT_FACES = [2, 2, 1, 17, 8, 11, 7, 9, 2, 14, 24, 21, 1];
 
 const TEXT_INK = "#f2f2f2";
 
@@ -74,7 +68,8 @@ const PACE_SLOW = {
   WAKE_MS: 780,        // the bloom (period -> face) at the new write head
   IDLE_MS: 900,        // beat on the idle face before typing starts
   CPS: 24,             // characters per second
-  FACE_MIN_MS: 150,    // shortest budget one face gets (morph + beat)
+  FACE_MS: 560,        // face morph while typing
+  FACE_DRAIN_MS: 330,  // once the last character is down, drain faster
   CHAR_SETTLE_MS: 170, // beat after the last character lands, before the gather
   DOT_MS: 850,         // the gather (slide onto the period + collapse)
   DOT_HOLD: 1200,      // how long the full stop rests
@@ -85,8 +80,9 @@ const PACE_SLOW = {
 const PACE_FAST = {
   WAKE_MS: 600,
   IDLE_MS: 380,
-  CPS: 140,            // characters per second
-  FACE_MIN_MS: 95,     // shortest budget one face gets (morph + beat)
+  CPS: 140,            // characters per second — very fast
+  FACE_MS: 300,
+  FACE_DRAIN_MS: 200,
   CHAR_SETTLE_MS: 100,
   DOT_MS: 700,
   DOT_HOLD: 900,
@@ -171,11 +167,6 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
     liftFrom: { x: 0, y: 0 }, glowKey: "",
     wakeInit: doneAtMount,
     restored: doneAtMount,
-    q: -1,         // -1 = nothing toured yet · 0..n-1 = last entry started ·
-                   // -2 = no tour (degenerate text), type straight through
-    faceMs: 300,   // current face->face morph duration (armed per run)
-    holdMs: 60,    // current beat between morphs (armed per run)
-    rate: 140,     // effective chars/sec for this run (see armTour)
   });
 
   // the run list, readable from the rAF loop without re-arming it. `texts`
@@ -284,28 +275,6 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
     let raf, last = performance.now();
     const R = ref.current;
     const setPhase = (p, now) => { R.phase = p; R.phaseT0 = now; };
-    // Arm the face tour for a run. The tour and the typing share ONE
-    // duration: every face of run.faces gets an equal slice of the run's
-    // time (a morph is ~60% of a slice, the rest is the beat where the face
-    // reads), and the character walk is paced to that same duration — so bob
-    // morphs THROUGH the typing and the last face lands with the last
-    // character. When the natural typing time is shorter than the tour needs
-    // (a face must never be a blur), the typing stretches to the tour —
-    // not the other way around: morphing after the text has ended looks
-    // broken, typing a beat slower does not.
-    const armTour = (runObj) => {
-      const li = Math.max(0, runObj.text.length - 1);
-      R.q = -1;
-      R.holdT0 = 0;
-      if (li === 0 || !runObj.faces.length) { R.q = -2; R.rate = PACE.CPS; return; }
-      const n = runObj.faces.length;
-      const natural = (li / PACE.CPS) * 1000;
-      const total = Math.max(natural, n * PACE.FACE_MIN_MS);
-      R.rate = li / (total / 1000);
-      const perFace = total / n;
-      R.faceMs = Math.max(60, Math.min(560, Math.round(perFace * 0.6)));
-      R.holdMs = Math.max(20, perFace - R.faceMs);
-    };
 
     const loop = (now) => {
       const dt = Math.min(60, now - last);
@@ -363,44 +332,29 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
         }
       } else if (R.phase === "idle") {
         R.bodyFill = DATA.faces[R.faceIdx].color;
-        if (now - R.phaseT0 > PACE.IDLE_MS) { armTour(run); setPhase("typing", now); }
+        if (now - R.phaseT0 > PACE.IDLE_MS) setPhase("typing", now);
       } else if (R.phase === "typing") {
-        const want = Math.min(lastIdx, Math.floor(((now - R.phaseT0) / 1000) * R.rate));
+        const want = Math.min(lastIdx, Math.floor(((now - R.phaseT0) / 1000) * PACE.CPS));
         R.chars = want;
-        // ---- the 24-face tour -------------------------------------------
-        // Every face in the run's list is shown once — each a real morph that
-        // LANDS before the next begins (no face is ever skipped, even when
-        // the text finishes first). A face's morph is armed at the char the
-        // slice says it should start on: the paragraph and the tour then run
-        // out together, and the last face lands right at the last character.
-        const n = run.faces.length;
-        if (R.q !== -2 && n > 0 && R.chars > 0) {
-          const li = Math.max(1, lastIdx);
-          const wantQ = R.chars >= li ? n - 1 : Math.min(n - 1, Math.floor((R.chars / li) * n));
-          const rested = R.q < 0 || now - R.holdT0 >= R.holdMs;
-          if (!R.morph && R.q < wantQ && rested) {
-            R.q += 1;
-            R.morph = { kind: "face", j: run.faces[R.q] - 1, t: 0, prev: R.faceIdx };
-          }
-        }
+        // the face walks the run's face list as the text advances; a switch
+        // starts a real face->face morph that must LAND before the next beat
+        const beats = run.faces;
+        const beat = Math.floor((R.chars / Math.max(1, lastIdx)) * beats.length);
+        const wantFace = beats[Math.min(beats.length - 1, beat)] - 1;
         if (R.morph && R.morph.kind === "face") {
-          R.morph.t = Math.min(1, R.morph.t + dt / Math.max(60, R.faceMs));
+          const ms = R.chars >= lastIdx ? PACE.FACE_DRAIN_MS : PACE.FACE_MS;
+          R.morph.t = Math.min(1, R.morph.t + dt / ms);
           if (R.morph.t >= 1) {
             R.faceIdx = R.morph.j; R.morph = null; R.holdT0 = now;
             // a settled plain circle wears the face's own colour
             R.bodyFill = DATA.faces[R.faceIdx].color;
-            // the tour's LAST face just landed after the text already ended:
-            // re-arm the settle so the final face gets its beat before the
-            // gather into the period (it is the "done" face — it earned it)
-            if (R.q >= n - 1 && R.chars >= lastIdx) R.charsDoneAt = now;
           }
+        } else if (wantFace !== R.faceIdx && R.chars > 0) {
+          R.morph = { kind: "face", j: wantFace, t: 0, prev: R.faceIdx };
         }
         if (R.chars >= lastIdx) {
           if (!R.charsDoneAt) R.charsDoneAt = now;
-          // hold the gather until the tour has shown the LAST face and its
-          // morph landed — the period is bob's final pose, not a cut-away
-          const tourDone = R.q === -2 || R.q >= n - 1;
-          if (tourDone && !R.morph && now - R.charsDoneAt >= PACE.CHAR_SETTLE_MS) {
+          if (!R.morph && now - R.charsDoneAt >= PACE.CHAR_SETTLE_MS) {
             if (R.run < runsRef.current.length - 1) {
               // more paragraphs to go: bob does NOT gather into the period —
               // he walks over to the next paragraph's write head and keeps
@@ -419,7 +373,7 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
         // the walk between paragraphs: bob stays a face the whole trip; the
         // caret's glide is slowed so the crossing reads as a real move
         R.bodyFill = DATA.faces[R.faceIdx].color;
-        if (now - R.phaseT0 > PACE.MOVE_MS) { armTour(run); setPhase("typing", now); }
+        if (now - R.phaseT0 > PACE.MOVE_MS) setPhase("typing", now);
       } else if (R.phase === "dot") {
         const t = Math.min(1, (now - R.phaseT0) / PACE.DOT_MS);
         const e = smooth5(t);
