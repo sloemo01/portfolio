@@ -2895,12 +2895,18 @@ body {
   .notfound-page {
     /* hard unified height: the card is FIXED, same value for all four pages.
        svh = height with the browser chrome VISIBLE (real phone), so the
-       card + nav always fit without scrolling. Content never grows the card. */
-    height: min(680px, calc(100svh - 192px));
+       card + nav always fit without scrolling. Content never grows the card.
+       The FLOOR (650px): on short viewports (svh under ~840px, i.e. every
+       real phone with the browser chrome showing) svh-192 shrank below what
+       the paragraph + meta row + the pinned bottom button stack need — the
+       buttons sat ON the paragraph's last line and covered the INDIA OPEN
+       TO WORK 2026 row. Below the floor the page scrolls a little instead
+       of colliding. */
+    height: clamp(650px, calc(100svh - 192px), 680px);
     overflow: hidden;
   }
   .components-page {
-    height: min(680px, calc(100svh - 192px));   /* unified with about/projects/contact */
+    height: clamp(650px, calc(100svh - 192px), 680px);   /* unified with about/projects/contact */
     overflow: hidden;
   }
   /* the grid must NOT scroll or mask — a mask would fade the expanded
@@ -4364,8 +4370,12 @@ body {
     margin-right: auto;
     /* SAME height for every page — the unified mobile height, so
        about / projects / contact / components are identical
-       rectangles (the projects height:auto override is gone) */
-    height: min(680px, calc(100svh - 192px));
+       rectangles (the projects height:auto override is gone).
+       The FLOOR (580px): keeps the bottom button stack from colliding
+       with the paragraph / INDIA OPEN TO WORK 2026 row on short windows
+       (a 430px-wide column needs ~557px; phones get a higher floor in
+       the mobile block). */
+    height: clamp(580px, calc(100svh - 192px), 680px);
   }
   /* projects: if the cards ever exceed the unified height, scroll
      INSIDE the rectangle instead of clipping or growing — the page
