@@ -1702,7 +1702,13 @@ body {
 /* ============ MOBILE (stacked layout) ============ */
 @media (max-width: 1400px) {
   #root {
-    padding: 84px 12px 28px;   /* more top negative space (slider zone) + bottom */
+    /* top: the floating-controls zone (28 min + 28 pill + 16 gap), 80 = a
+       hair of air above the card. bottom: scroll room UNDER the nav so the
+       whole nav can be swiped clear of the iOS Safari floating bar, which
+       overlays the last ~74px of the screen: at rest the nav's label row
+       must end above the screen edge (it was sliced in half at 28px of
+       bottom padding), and one scroll must lift the pill into the clear. */
+    padding: 80px 12px 84px;
   }
 
   .card {
@@ -2919,7 +2925,11 @@ body {
   .nav-bar {
     width: 100%;
     height: 64px;
-    margin-top: 16px;
+    /* tight to the card: on a phone (visible ~792px) card 650 + a 16px gap
+       pushed the nav's label row exactly past the screen edge — HOME /
+       ABOUT / ... arrived sliced in half at the bottom of the screen. 6px
+       keeps the label row fully visible at rest. */
+    margin-top: 6px;
   }
   .nav-item {
     gap: 3px;
