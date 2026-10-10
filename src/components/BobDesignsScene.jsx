@@ -1066,6 +1066,19 @@ export default function BobDesignsScene() {
             for (let i2 = 0; i2 < upto; i2++) if (b.penPts[i2].x > rr) rr = b.penPts[i2].x;
             g = Math.min(1, Math.max(0, (rr + (b.padX || 0) - b.x) / b.w));
           }
+          // wrapped writes, HEIGHT: the frame stayed two lines tall (68px)
+          // while only "Nehal" was written, so it read as a tall empty box
+          // around one word. Let the height hug the lines written so far:
+          // half height while the pen is on line 1, full as it steps down.
+          if (b.penPts && b.penPts.length > 1 && due > 0 && due < total) {
+            const ys = b.penPts.map((p) => p.y);
+            const y0 = ys[0];
+            const yMax = Math.max(...ys);
+            if (yMax > y0 + 6) {
+              const penY = b.penPts[Math.min(due, b.penPts.length) - 1].y;
+              b.hg = 0.5 + 0.5 * clamp01((penY - y0) / (yMax - y0));
+            }
+          }
           el.style.opacity = "1";
           el.style.clipPath = "none";
         } else {
@@ -1103,7 +1116,7 @@ export default function BobDesignsScene() {
           const fadeIn = clamp01((tt - b.d0) / 120);
           const fadeOut = 1 - clamp01((tt - b.selOut) / 170);
           sel.setAttribute("opacity", Math.max(0, Math.min(fadeIn, fadeOut)).toFixed(3));
-          const bh = b.mode === "corner" ? h2 : b.h;
+          const bh = b.mode === "corner" ? h2 : (b.hg != null ? b.h * b.hg : b.h);
           const br = selBoundsRefs.current[b.id];
           if (br) { br.setAttribute("width", w2.toFixed(1)); br.setAttribute("height", bh.toFixed(1)); }
           const hs = handleRefs.current[b.id];
