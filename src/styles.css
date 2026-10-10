@@ -4462,7 +4462,9 @@ body {
   .card .view-resume {
     position: absolute;
     top: 339px;          /* centered on the name line (name ~342-380) */
-    right: 2.3%;         /* the github logo's own inset — same right edge */
+    right: calc(2.3% + 94px);  /* sits to the LEFT of the X logo with a
+                            ~20px gap: the socials' left edge is 2.3% +
+                            their ~74px width */
     left: auto;
     bottom: auto;
   }
