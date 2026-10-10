@@ -126,6 +126,24 @@ body {
   }
 }
 
+/* UNIVERSAL FIT (tablet + desktop): the zoom trio again for the 769-1400
+   tier — tablets previously never consumed --fit (set in JS but the rule
+   sat inside the 1401 media block), so an iPad in landscape scrolled with
+   the nav half off-screen. Phones (<=768) stay out: their fixed safe-area
+   geometry must not be zoomed. */
+@media (min-width: 769px) {
+  body {
+    position: relative;
+    zoom: var(--fit, 1);
+  }
+  #root {
+    min-height: calc(100dvh / var(--fit, 1));
+  }
+  body.is-scaled {
+    overflow: hidden;
+  }
+}
+
 /* ============ CARD ============
    The card is a CONTAINER: every internal size uses cqw units
    (1cqw = 1% of the card's own width), so the whole card scales

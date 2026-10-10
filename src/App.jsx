@@ -1023,53 +1023,40 @@ export default function App() {
     }
   }, [placeGlint])
 
-  // DESKTOP FIT — scale the whole composition so it always fits one screen.
-  // The pages are effectively fixed-size (their clamps bottom out), so the
-  // card cannot be squashed; a uniform `zoom` keeps every proportion. The
-  // scale lives in the --fit custom property (consumed in styles.css) and
-  // applies to `body`, so the portaled day-slider + Spotify button scale
-  // with everything else. Mobile/tablet size themselves with dvh already,
-  // so this is desktop-only.
-  //
-  // WHY ARITHMETIC, NOT A DOM MEASUREMENT: measuring `#root.scrollHeight`
-  // here reads a value that the fit itself perturbs — `#root` carries
-  // `min-height: calc(100dvh / var(--fit))`, so at fit 0.7 it reports 1000
-  // instead of the true 860. The second run then measured its own output
-  // and cancelled the scaling (zoom landed at 0.999 and the composition
-  // still scrolled). Deriving the required height from the width is
-  // deterministic and idempotent — same input, same result, every resize.
+  // UNIVERSAL FIT — every viewport above the phone tier gets one screen.
+  // Tablets (769-1400) used to have no scaler at all (this was desktop-
+  // only): their composition (card 580-680 + chrome) outgrows any window
+  // shorter than ~919, so an iPad Air in landscape scrolled with the nav
+  // half off-screen and a 1366×768 laptop overflowed by 123px. The fit
+  // now measures the actual composition instead of assuming the desktop
+  // arithmetic: strip --fit first (so `#root`'s min-height: 100dvh/--fit
+  // can't perturb the reading — the old trap where the second run
+  // measured its own output and cancelled the scaling), read the natural
+  // layout, then set the zoom. All in one task, so nothing paints in
+  // between and there is no flicker.
   useLayoutEffect(() => {
     const html = document.documentElement
-    // page chrome outside the card: 81 pad-top + 22 nav margin + 76 nav
-    // + 40 pad-bottom (see the desktop rules in styles.css)
-    const CHROME = 219
-    const CARD_ASPECT = 780 / 1400
     const fit = () => {
-      if (!window.matchMedia('(min-width: 1401px)').matches) {
-        html.style.removeProperty('--fit')
-        document.body.classList.remove('is-scaled')
+      // Phones keep their fixed safe-area geometry (the Safari floating
+      // bar dance): never zoom there.
+      if (window.matchMedia("(max-width: 768px)").matches) {
+        html.style.removeProperty("--fit")
+        document.body.classList.remove("is-scaled")
         return
       }
-      const card = document.querySelector('.card')
-      // .card is min(1150px, 90% of the padded root width). offsetWidth is
-      // layout px (unaffected by the zoom), so this reads the same value
-      // whatever --fit currently is.
-      const avail = window.innerWidth - 48 // #root's 24px side padding
-      const cardW =
-        card && card.offsetWidth ? card.offsetWidth : Math.min(1150, avail * 0.9)
-      const required = CHROME + cardW * CARD_ASPECT
+      html.style.removeProperty("--fit")
+      document.body.classList.remove("is-scaled")
+      const de = document.documentElement
+      const docH = Math.max(de.scrollHeight, de.offsetHeight || 0)
       // 1px of headroom: any overflow at all would show a scrollbar.
       // SCALE_CAP reins in the composition on big PC windows (where it
       // would otherwise sit at 100%): everything shrinks by the same
       // factor, so all proportions hold — it just breathes more.
       const SCALE_CAP = 0.93
-      const s = Math.min(SCALE_CAP, (window.innerHeight - 1) / required)
+      const s = Math.min(SCALE_CAP, (window.innerHeight - 1) / Math.max(1, docH))
       if (s < 0.999) {
-        html.style.setProperty('--fit', String(s))
-        document.body.classList.add('is-scaled')
-      } else {
-        html.style.removeProperty('--fit')
-        document.body.classList.remove('is-scaled')
+        html.style.setProperty("--fit", String(s))
+        document.body.classList.add("is-scaled")
       }
     }
     // No rAF here: requestAnimationFrame is paused in a background tab, so
