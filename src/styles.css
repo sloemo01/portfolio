@@ -4426,12 +4426,13 @@ body {
   }
   .card .view-resume {
     position: absolute;
-    top: 180px;          /* black space under the clock, right edges
-                            aligned with it (clock 226-248, x221-367;
-                            the name's first line starts at y=310) */
+    top: 179px;          /* even 11px gaps: clock ends 248, name starts
+                            310; matching the clock's width below it */
     right: 14px;
     left: auto;
     bottom: auto;
+    min-width: 146px;    /* same width as the clock above (x221-367) */
+    justify-content: center;
   }
   .card .work-with-me {
     position: absolute;
