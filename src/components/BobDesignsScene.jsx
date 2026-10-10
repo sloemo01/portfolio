@@ -514,6 +514,25 @@ export default function BobDesignsScene() {
                 if (ys.length > 1) {
                   b.penPts = pts;
                   b.tipEnd = [pts[pts.length - 1].x + 3, pts[pts.length - 1].y];
+                  // per-point times for the pen: uniform, EXCEPT the
+                  // line-wrap leg which gets a real carriage-return beat.
+                  // Without it the pen swept ~233px back to the left in
+                  // ~17ms — an instant teleport ("bob and cursor moves to
+                  // the left while designing").
+                  {
+                    const n2 = pts.length;
+                    const tt2 = new Array(n2);
+                    let acc = 0;
+                    tt2[0] = 0;
+                    const step = 1 / (n2 - 1);
+                    for (let i2 = 1; i2 < n2; i2++) {
+                      const wrap = Math.abs(pts[i2].y - pts[i2 - 1].y) > 6;
+                      acc += wrap ? step * 12 : step;
+                      tt2[i2] = acc;
+                    }
+                    for (let i2 = 0; i2 < n2; i2++) tt2[i2] /= acc;
+                    b.penT = tt2;
+                  }
                 }
               } catch { /* noop */ }
             }
@@ -941,13 +960,26 @@ export default function BobDesignsScene() {
           } else if (b.mode === "write") {
             if (b.penPts && b.penPts.length > 1) {
               // wrapped write (the phone name): the pen interpolates the REAL
-              // characters — across line 1, then down through line 2
-              const f = clamp01(dp) * (b.penPts.length - 1);
-              const i0 = Math.min(b.penPts.length - 2, Math.floor(f));
-              const fr = f - i0;
+              // characters — across line 1, then down through line 2. The
+              // line-wrap leg runs on its own stretched time (b.penT) so the
+              // carriage return is visible instead of an instant left jump.
+              const f = clamp01(dp);
+              const T = b.penT;
+              let i0 = 0;
+              if (T && T.length === b.penPts.length) {
+                while (i0 < T.length - 2 && f > T[i0 + 1]) i0++;
+                const fr0 = (f - T[i0]) / Math.max(1e-6, T[i0 + 1] - T[i0]);
+                var fr = clamp01(fr0);
+              } else {
+                const f2 = f * (b.penPts.length - 1);
+                i0 = Math.min(b.penPts.length - 2, Math.floor(f2));
+                var fr = f2 - i0;
+              }
               const p0 = b.penPts[i0], p1 = b.penPts[i0 + 1];
-              x = p0.x + (p1.x - p0.x) * fr;
-              y = p0.y + (p1.y - p0.y) * fr;
+              const wrapLeg = Math.abs(p1.y - p0.y) > 6;
+              const fq = wrapLeg ? smooth5(fr) : fr;
+              x = p0.x + (p1.x - p0.x) * fq;
+              y = p0.y + (p1.y - p0.y) * fq;
             } else {
               x = b.x + b.w * dp;
               y = b.y + b.h / 2;
