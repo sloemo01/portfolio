@@ -1,7 +1,7 @@
 /* sloemo portfolio — offline service worker
    Caches the app shell so an offline reload still boots the app
    (which then shows the custom 404 page via navigator.onLine). */
-const CACHE = 'sloemo-v2'
+const CACHE = 'sloemo-v3'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
