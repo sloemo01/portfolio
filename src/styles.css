@@ -2928,13 +2928,16 @@ body {
     height: 64px;
     /* Tight under the card like the design. It cannot sit fully above
        Safari's floating bar at rest (card 650 + chrome ends at screen
-       790, already inside the bar's 773-827 band), so the deal is: at
-       rest the bar's lower edge grazes the nav's top padding and icon
-       tops, while the LABELS stay fully readable below it. The label row
-       sits at navTop+38..49 and the screen ends at 852, so the gap caps
-       at ~13; 10 leaves a 3px margin. The 140px bottom padding lands the
-       whole nav fully above the bar on any scroll. (50px read "spaced".) */
-    margin-top: 10px;
+       790, already inside the bar's band), so the deal is: at rest the
+       bar's glass only overlaps the nav's BLANK top sliver and the
+       card's blank bottom edge; every icon and label sits below it.
+       Measured geometry of the chrome (iPhone 15 Pro): top 770.5, dark
+       core bottom ~816.5, light rim to 818; screen fold at 852. The nav
+       icon row starts at navTop+15 = 805+gap and must clear 818, and the
+       label ink ends at 836+gap and must stay above 851. Window: gap
+       14-15. 10 left the icon tops ~4px under the glass rim ("its not
+       fixed"); 50 detached the nav ("spaced a lot"). */
+    margin-top: 14px;
   }
   .nav-item {
     gap: 3px;
