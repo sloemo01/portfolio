@@ -1068,16 +1068,22 @@ export default function BobDesignsScene() {
           }
           // wrapped writes, HEIGHT: the frame stayed two lines tall (68px)
           // while only "Nehal" was written, so it read as a tall empty box
-          // around one word. Let the height hug the lines written so far:
-          // half height while the pen is on line 1, full as it steps down.
-          if (b.penPts && b.penPts.length > 1 && due > 0 && due < total) {
-            const ys = b.penPts.map((p) => p.y);
-            const y0 = ys[0];
-            const yMax = Math.max(...ys);
-            if (yMax > y0 + 6) {
-              const penY = b.penPts[Math.min(due, b.penPts.length) - 1].y;
-              b.hg = 0.5 + 0.5 * clamp01((penY - y0) / (yMax - y0));
+          // around one word. Let the height hug the lines written so far
+          // AND chase smoothly: half height while the pen is on line 1,
+          // easing to full as it steps down (an instant 34px snap read as
+          // jerky — "still kind of buggy").
+          if (b.penPts && b.penPts.length > 1) {
+            let hgT = 1;
+            if (due > 0 && due < total) {
+              const ys = b.penPts.map((p) => p.y);
+              const y0 = ys[0];
+              const yMax = Math.max(...ys);
+              if (yMax > y0 + 6) {
+                const penY = b.penPts[Math.min(due, b.penPts.length) - 1].y;
+                hgT = 0.5 + 0.5 * clamp01((penY - y0) / (yMax - y0));
+              }
             }
+            b.hg = b.hg == null ? hgT : b.hg + (hgT - b.hg) * 0.16;
           }
           el.style.opacity = "1";
           el.style.clipPath = "none";
