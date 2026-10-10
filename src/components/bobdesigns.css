@@ -1,8 +1,10 @@
 /* BobDesignsScene — the opening overlay: bob + the Figma cursor draw the site.
-   A fixed layer over the whole viewport (layout px math), so nothing clips at
-   the card's edges and the floating widgets can be drawn where they are. */
+   A DOCUMENT-space layer (portaled to <body>, layout px math): it scrolls WITH
+   the page, so every frame stays welded to its element — a viewport-fixed
+   layer left them pinned while the page scrolled away on phones. Sized to the
+   whole document, so nothing below the fold gets clipped. */
 .bobdesigns {
-  position: fixed;
+  position: absolute;
   left: 0;
   top: 0;
   width: 100vw;
@@ -56,7 +58,7 @@
   pointer-events: none;
 }
 .bds-hint {
-  position: absolute;
+  position: fixed;
   left: 50%;
   bottom: 16px;
   transform: translateX(-50%);

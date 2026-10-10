@@ -26,6 +26,7 @@
 // of the timeline; ?bdsdebug=1 prints the DOM measurements on the page.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Stage from "./Stage";
 import DATA from "../data.json";
 import { smooth5 } from "../engine/geom";
@@ -317,10 +318,15 @@ export default function BobDesignsScene() {
     const fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
     fontsReady.then(() => requestAnimationFrame(() => {
     if (!onHomeNow()) { standDown(); return; }
+    // every rect is a DOCUMENT coordinate: the overlay now scrolls with the
+    // page, so the live scroll offset folds into the measurement (on phones
+    // the page is scrolled during the intro; a viewport-locked overlay left
+    // every frame pinned while its element scrolled away)
     const R = (el) => {
       if (!el) return null;
       const r = el.getBoundingClientRect();
-      return { x: r.left / zNow(), y: r.top / zNow(), w: r.width / zNow(), h: r.height / zNow(), cx: (r.left + r.width / 2) / zNow(), cy: (r.top + r.height / 2) / zNow() };
+      const sx = window.scrollX || 0, sy = window.scrollY || 0;
+      return { x: (r.left + sx) / zNow(), y: (r.top + sy) / zNow(), w: r.width / zNow(), h: r.height / zNow(), cx: (r.left + r.width / 2 + sx) / zNow(), cy: (r.top + r.height / 2 + sy) / zNow() };
     };
     const cs = (el) => getComputedStyle(el);
 
@@ -353,12 +359,40 @@ export default function BobDesignsScene() {
     }
 
     // the write beats' selection should hug the GLYPHS, not the element's
-    // line box (which carries leading above/below the text)
+    // line box (which carries leading above/below the text). WRAPPED text
+    // (the phone name, two lines) hugs the REAL lines: a Range over the
+    // element returns one rect per rendered line, while the canvas measure
+    // below sees the whole string as ONE virtual line — 369px wide for a
+    // block that renders ~270 — so the frame poked out of the card and the
+    // size chip lied ("figma bounds when Nehal Sloemo Kanak is messed up
+    // when it designs on phone, then it becomes like a two line").
     for (const b2 of beats) {
       if (b2.mode !== "write" || (b2.id !== "name" && b2.id !== "role")) continue;
       try {
         const el2 = b2.el;
         const cs2 = cs(el2);
+        const r4 = R(el2);
+        if (!r4) continue;
+        const padX = Math.max(2, parseFloat(cs2.fontSize) * 0.09);
+        b2.padX = padX;
+        let lineRects = [];
+        try {
+          const rg = document.createRange();
+          rg.selectNodeContents(el2);
+          lineRects = Array.from(rg.getClientRects()).filter((r5) => r5.width > 1 && r5.height > 1);
+        } catch { lineRects = []; }
+        if (lineRects.length > 1) {
+          const z2 = zNow();
+          const sx2 = window.scrollX || 0;
+          const lft = Math.min(...lineRects.map((r5) => r5.left + sx2)) / z2;
+          const rgt = Math.max(...lineRects.map((r5) => r5.left + r5.width + sx2)) / z2;
+          b2.x = lft - padX;
+          b2.w = (rgt - lft) + padX * 2;
+          b2.y = r4.y;
+          b2.h = r4.h;
+          b2.wrapped = true;
+          continue;
+        }
         const ctx2 = document.createElement("canvas").getContext("2d");
         ctx2.font = `${cs2.fontStyle} ${cs2.fontWeight} ${cs2.fontSize} ${cs2.fontFamily}`;
         let txt2 = (el2.textContent || "").replace(/\s+/g, " ").trim();
@@ -374,11 +408,9 @@ export default function BobDesignsScene() {
         if (!isFinite(asc) || !isFinite(dsc)) continue;
         const inkL = m2.actualBoundingBoxLeft || 0;
         const inkR = m2.actualBoundingBoxRight || m2.width;
-        const r4 = R(el2);
         // a small proportional air beside the ink: hugging the glyphs with
         // the stroke straddling the edge reads as "the bound is on top of
         // the letter" (the user saw the right edge cross the final "o")
-        const padX = Math.max(2, parseFloat(cs2.fontSize) * 0.09);
         b2.x = r4.x - inkL - padX;
         b2.w = inkL + inkR + padX * 2;
         // vertical: the element's OWN line box, like every other beat's frame
@@ -402,8 +434,9 @@ export default function BobDesignsScene() {
         const kids = [...b3.el.children];
         const rs = kids.map((k) => k.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
         if (!rs.length) continue;
-        const bandTop = Math.min(...rs.map((r) => r.top)) / zNow();
-        const bandBot = Math.max(...rs.map((r) => r.bottom)) / zNow();
+        const sy4 = window.scrollY || 0;
+        const bandTop = (Math.min(...rs.map((r) => r.top)) + sy4) / zNow();
+        const bandBot = (Math.max(...rs.map((r) => r.bottom)) + sy4) / zNow();
         const pad = Math.max(1.5, parseFloat(cs(b3.el).fontSize || "11") * 0.06);
         b3.y = bandTop - pad;
         b3.h = (bandBot - bandTop) + pad * 2;
@@ -460,7 +493,31 @@ export default function BobDesignsScene() {
             off += n ? n * CHAR_MS + 150 : 0;
           });
         } else {
-          mkChars(b.craft, el, 0);
+          const n = mkChars(b.craft, el, 0);
+          // wrapped writes (the phone name): the characters sit on TWO
+          // lines. Sample every character's box off the live layout (all
+          // chars exist from the start, just transparent) so the pen can
+          // ride the REAL line and step down to the second one, instead of
+          // sweeping one long virtual line that ends in empty air.
+          if (n > 1 && b.wrapped) {
+            const st2 = b.craft[b.craft.length - 1];
+            if (st2 && st2.kind === "chars") {
+              try {
+                const z3 = zNow();
+                const sy3 = window.scrollY || 0;
+                const pts = st2.spans.map((sp) => {
+                  const r5 = sp.getBoundingClientRect();
+                  return { x: r5.right / z3, y: (r5.top + r5.bottom) / 2 / z3 + sy3 / z3 };
+                });
+                const ys = [];
+                for (const p of pts) if (!ys.some((v) => Math.abs(v - p.y) < 6)) ys.push(p.y);
+                if (ys.length > 1) {
+                  b.penPts = pts;
+                  b.tipEnd = [pts[pts.length - 1].x + 3, pts[pts.length - 1].y];
+                }
+              } catch { /* noop */ }
+            }
+          }
         }
         continue;
       }
@@ -715,7 +772,11 @@ export default function BobDesignsScene() {
     let t = 0;
     let prevTip = null;
     for (const b of beats) {
-      const origin = b.mode === "write" ? [b.x - 26, b.y + b.h / 2] : [b.x, b.y];
+      // wrapped writes start at the FIRST real character (the phone name's
+      // box centre sits between the two lines, in empty space)
+      const origin = b.mode === "write"
+        ? (b.penPts && b.penPts.length ? [b.penPts[0].x - 26, b.penPts[0].y] : [b.x - 26, b.y + b.h / 2])
+        : [b.x, b.y];
       if (prevTip) {
         const dist = Math.hypot(origin[0] - prevTip[0], origin[1] - prevTip[1]);
         const dur = Math.max(240, Math.min(560, dist * 0.55));
@@ -757,6 +818,7 @@ export default function BobDesignsScene() {
       }
       prevTip = b.navPath
         ? [b.x + b.navPath[b.navPath.length - 1].x, b.y + b.navPath[b.navPath.length - 1].y]
+        : b.tipEnd ? b.tipEnd
         : b.mode === "corner" ? [b.x + b.w, b.y + b.h] : [b.x + b.w, b.y + b.h / 2];
     }
     // settle right beside the last piece he made — no long sweep away
@@ -877,8 +939,19 @@ export default function BobDesignsScene() {
             x = b.x + a2.x + (c2.x - a2.x) * qq;
             y = b.y + a2.y + (c2.y - a2.y) * qq;
           } else if (b.mode === "write") {
-            x = b.x + b.w * dp;
-            y = b.y + b.h / 2;
+            if (b.penPts && b.penPts.length > 1) {
+              // wrapped write (the phone name): the pen interpolates the REAL
+              // characters — across line 1, then down through line 2
+              const f = clamp01(dp) * (b.penPts.length - 1);
+              const i0 = Math.min(b.penPts.length - 2, Math.floor(f));
+              const fr = f - i0;
+              const p0 = b.penPts[i0], p1 = b.penPts[i0 + 1];
+              x = p0.x + (p1.x - p0.x) * fr;
+              y = p0.y + (p1.y - p0.y) * fr;
+            } else {
+              x = b.x + b.w * dp;
+              y = b.y + b.h / 2;
+            }
           } else if (b.hasTrace) {
             const tm = b.traceMeta;
             const st2 = b.craft.find((k) => k.kind === "trace");
@@ -981,6 +1054,18 @@ export default function BobDesignsScene() {
           // parked ~half a char inside the final glyph ("the bound is on
           // top of the o")
           g = total ? (due >= total ? 1 : Math.max(0, due - 0.5) / total) : 0;
+          // wrapped writes (the phone name): the count-based width wiped
+          // across empty air — half of line 1 sat OUTSIDE the box while
+          // line 2's short run crawled the frame across nothing. Sweep the
+          // right edge with the REVEALED characters instead (the max of
+          // their right edges + air). Line 1 is the widest, so it still
+          // lands exactly full the moment the write ends.
+          if (b.penPts && b.penPts.length && due > 0 && due < total) {
+            const upto = Math.min(due, b.penPts.length);
+            let rr = b.x;
+            for (let i2 = 0; i2 < upto; i2++) if (b.penPts[i2].x > rr) rr = b.penPts[i2].x;
+            g = Math.min(1, Math.max(0, (rr + (b.padX || 0) - b.x) / b.w));
+          }
           el.style.opacity = "1";
           el.style.clipPath = "none";
         } else {
@@ -1284,19 +1369,23 @@ export default function BobDesignsScene() {
   const zv = typeof window !== "undefined"
     ? (parseFloat(getComputedStyle(document.body).zoom) || 1)
     : 1;
-  const vw = typeof window !== "undefined" ? window.innerWidth / zv : 1440;
-  const vh = typeof window !== "undefined" ? window.innerHeight / zv : 900;
+  // the overlay lives in DOCUMENT space now (portaled to <body>, absolutely
+  // positioned, so it scrolls WITH the page — a viewport-fixed layer left
+  // every frame pinned while its element scrolled away on phones). Its
+  // canvas is the whole document, so nothing below the fold gets clipped.
+  const docW = typeof window !== "undefined" ? Math.max(window.innerWidth, document.documentElement.scrollWidth) / zv : 1440;
+  const docH = typeof window !== "undefined" ? Math.max(window.innerHeight, document.documentElement.scrollHeight) / zv : 900;
   const chipLabel = (b) => `${Math.round(b.w)} × ${Math.round(b.h)}`;
   const chipW = (b) => Math.max(44, chipLabel(b).length * 6.2 + 14);
 
-  return (
+  return createPortal(
     <div
       ref={rootRef}
       className={"bobdesigns" + (leaving ? " is-leaving" : "") + (fix != null ? " is-fix" : "") + (scene ? " is-live" : "")}
-      style={{ width: vw + "px", height: vh + "px" }}
+      style={{ width: docW + "px", height: docH + "px" }}
       onClick={() => { if (sceneRef.current) sceneRef.current.skip = true; }}
     >
-      <svg className="bds-svg" viewBox={`0 0 ${vw} ${vh}`} preserveAspectRatio="none" aria-hidden="true">
+      <svg className="bds-svg" viewBox={`0 0 ${docW} ${docH}`} preserveAspectRatio="none" aria-hidden="true">
         {scene && scene.beats.map((b) => (
           <g key={"s" + b.id} ref={(n) => { selRefs.current[b.id] = n; }} opacity="0" style={{ pointerEvents: "none" }}>
             <rect ref={(n) => { selBoundsRefs.current[b.id] = n; }} x={b.x} y={b.y} width="0" height="0" fill="none" stroke={FIGMA_BLUE} strokeWidth="1.25" />
@@ -1306,7 +1395,7 @@ export default function BobDesignsScene() {
             {b.rad ? [0, 1, 2, 3].map((i) => (
               <circle key={i} ref={(n) => { dotRefs.current[b.id] = dotRefs.current[b.id] || []; dotRefs.current[b.id][i] = n; }} r="3.4" fill="#ffffff" stroke={FIGMA_BLUE} strokeWidth="1.25" />
             )) : null}
-            <g ref={(n) => { selChipRefs.current[b.id] = n; }} opacity="0" transform={`translate(${(b.x + b.w / 2 - chipW(b) / 2).toFixed(1)} ${(b.y + b.h + 26 > vh - 4 ? b.y - 26 : b.y + b.h + 6).toFixed(1)})`}>
+            <g ref={(n) => { selChipRefs.current[b.id] = n; }} opacity="0" transform={`translate(${(b.x + b.w / 2 - chipW(b) / 2).toFixed(1)} ${(b.y + b.h + 26 > docH - 4 ? b.y - 26 : b.y + b.h + 6).toFixed(1)})`}>
               <rect width={chipW(b)} height="20" rx="4" fill={FIGMA_BLUE} />
               <text x={chipW(b) / 2} y="14" textAnchor="middle" fontSize="10" fontWeight="600" fill="#ffffff" fontFamily="Inter, system-ui, sans-serif">{chipLabel(b)}</text>
             </g>
@@ -1352,7 +1441,7 @@ export default function BobDesignsScene() {
           ringFill={DATA.faces[face.idx].color}
         />
       </div>
-      <svg className="bds-svg" viewBox={`0 0 ${vw} ${vh}`} preserveAspectRatio="none" aria-hidden="true">
+      <svg className="bds-svg" viewBox={`0 0 ${docW} ${docH}`} preserveAspectRatio="none" aria-hidden="true">
         <g ref={cursorRef} className="bds-rig">
           <path d={CURSOR_STROKE_D} fill="#554A4A" />
           <path d={CURSOR_FILL_D} fill="#D9D9D9" />
@@ -1360,6 +1449,7 @@ export default function BobDesignsScene() {
       </svg>
       <div className="bds-hint">click to skip</div>
       {dbgOn && dbg ? <pre className="bds-debug">{dbg}</pre> : null}
-    </div>
+    </div>,
+    document.body,
   );
 }
