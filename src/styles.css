@@ -4426,10 +4426,12 @@ body {
   }
   .card .view-resume {
     position: absolute;
-    top: 264px;          /* down beside the name's second line ("Kanak",
-                            344-378): the chip shares that exact row on the
-                            right (x247-367), right edges on the clock's */
-    right: 14px;
+    top: 188px;          /* back up under the clock: 8px clear of the
+                            sky/black boundary (260) and level 8px above
+                            the name line (310) — not hugging either */
+    right: 27px;         /* centered under the clock (clock spans
+                            221-367, the chip 234-354) so it sits off the
+                            card's right edge instead of hanging on it */
     left: auto;
     bottom: auto;
     height: 34px;        /* reduced size — a quiet secondary chip */
