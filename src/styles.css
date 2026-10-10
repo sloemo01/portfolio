@@ -2925,11 +2925,15 @@ body {
   .nav-bar {
     width: 100%;
     height: 64px;
-    /* tight to the card: on a phone (visible ~792px) card 650 + a 16px gap
-       pushed the nav's label row exactly past the screen edge — HOME /
-       ABOUT / ... arrived sliced in half at the bottom of the screen. 6px
-       keeps the label row fully visible at rest. */
-    margin-top: 6px;
+    /* THE SAFARI BAR ZONE. On an iPhone the floating Safari capsule
+       (778-832 on a 15 Pro's 852pt screen) overlays the bottom of EVERY
+       page, so the nav cannot sit there at rest: card 650 + top 80 ends
+       at screen 790, already inside that band. 50px drops the nav BELOW
+       the capsule instead: at rest you see its rounded top edge peeking
+       (840-852, nothing covered, nothing sliced), and one swipe scrolls
+       the whole pill fully clear ABOVE the Safari bar (it lands at
+       704-768 with the 84px #root bottom padding). */
+    margin-top: 50px;
   }
   .nav-item {
     gap: 3px;
