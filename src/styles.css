@@ -2890,29 +2890,26 @@ body {
 }
 
 /* ============ UNIFIED RECTANGLE — MOBILE ============
-   All four pages share the SAME rectangle on mobile, just like desktop:
-   fixed height, content top-aligned, negative space below. The
-   components page is EXCLUDED — it has three cards with normal-size
-   components, so it grows with its content (min-height floor). */
+   All five pages share the SAME rectangle on mobile, like desktop:
+   fixed height, content top-aligned, negative space below. */
 @media (max-width: 1400px) {
   .card,
   .about-page,
   .projects-page,
   .contact-page,
-  .notfound-page {
+  .notfound-page,
+  .components-page {
     /* hard unified height: the card is FIXED, same value for all pages.
        svh = height with the browser chrome VISIBLE (real phone). The
        reserved 244px = 80 top zone + 16 nav gap + 64 nav + 84 bottom.
        The FLOOR (548px): the redesigned home stack (name block + resume
-       band + paragraph + meta + the pinned bottom buttons) needs ~541px;
-       below the floor the page scrolls a little instead of colliding.
-       548 also keeps the nav fully ABOVE Safari's glass on a 15 Pro:
-       nav bottom = 220 + card <= 768 (the glass top is ~770.5). */
+       under the clock + paragraph + the pinned bottom buttons) needs
+       ~541px; below the floor the page scrolls a little instead of
+       colliding. 548 also keeps the nav fully ABOVE Safari's glass on a
+       15 Pro: nav bottom = 220 + card <= 768 (the glass top ~770.5).
+       The components page rides the same height: its 4-card strip is a
+       scrollport (see the mobile grid rule) so it can't clip. */
     height: clamp(548px, calc(100svh - 244px), 680px);
-    overflow: hidden;
-  }
-  .components-page {
-    height: clamp(650px, calc(100svh - 192px), 680px);   /* the grid of interactive cards needs the full height; its nav keeps the 27px dock */
     overflow: hidden;
   }
   /* the grid must NOT scroll or mask — a mask would fade the expanded
@@ -4408,32 +4405,31 @@ body {
 
 /* ============ PHONES (<=768px): the redesigned bottom stack ============
    The card floor is 548 (see the unified-rectangle block) so the nav sits
-   fully ABOVE Safari's glass: nav bottom = 220 + card <= 768 < 770.5.
+   fully ABOVE Safari's glass: nav bottom = 212 + card <= 760 < 770.5.
    Home changes: the actions wrapper dissolves so the resume can move up
-   into the black band under the role line, and work-with-me + the socials
-   stay pinned to the card's bottom corners (riding up with the shorter
-   card). Projects scrolls inside its fixed rectangle (the sanctioned
-   tablet pattern) so it can share the 548 card without clipping. */
+   under the clock, the INDIA OPEN TO WORK 2026 row is removed, and
+   work-with-me + the socials stay pinned to the card's bottom corners
+   (riding up with the shorter card). Projects and the components strip
+   scroll inside their fixed rectangles (the sanctioned pattern). */
 @media (max-width: 768px) {
   .nav-bar {
-    margin-top: 16px;   /* tucked under the card, clear of the glass */
-  }
-  /* the components page keeps its taller 650 card; dock its nav as before */
-  body:has(.components-page) .nav-bar {
-    margin-top: 27px;
+    margin-top: 8px;   /* snug under the card, well clear of the glass */
   }
   .projects-list {
     overflow-y: auto;
+  }
+  .card .meta-row {
+    display: none;     /* INDIA OPEN TO WORK 2026 removed on phones */
   }
   .card-actions {
     display: contents;
   }
   .card .view-resume {
     position: absolute;
-    top: 172px;          /* in the black space under the clock, right-
-                            aligned like the clock; the name's first line
-                            starts at y=310, so this clears it by ~18px */
-    right: 20px;
+    top: 180px;          /* black space under the clock, right edges
+                            aligned with it (clock 226-248, x221-367;
+                            the name's first line starts at y=310) */
+    right: 14px;
     left: auto;
     bottom: auto;
   }
