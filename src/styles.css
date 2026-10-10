@@ -4448,3 +4448,28 @@ body {
     top: auto;
   }
 }
+
+/* ============ DESKTOP (>1400px): resume chip beside the name ============
+   Same treatment as phones: the actions wrapper dissolves so the chip can
+   sit on the right, level with the name line (the desktop name renders on
+   ONE line), right edge on the clock's 14px inset. Work-with-me is pinned
+   to the spot it always had (the actions box's right: 2.6% / bottom: 5%). */
+@media (min-width: 1401px) {
+  .card-actions {
+    display: contents;
+  }
+  .card .view-resume {
+    position: absolute;
+    top: 339px;          /* centered on the name line (name ~342-380) */
+    right: 14px;         /* the clock's right inset */
+    left: auto;
+    bottom: auto;
+  }
+  .card .work-with-me {
+    position: absolute;
+    right: 2.6%;
+    bottom: 5%;
+    left: auto;
+    top: auto;
+  }
+}
