@@ -1036,6 +1036,7 @@ export default function App() {
   // between and there is no flicker.
   useLayoutEffect(() => {
     const html = document.documentElement
+    let svhProbe = null
     const fit = () => {
       // Phones keep their fixed safe-area geometry (the Safari floating
       // bar dance): never zoom there.
@@ -1048,12 +1049,27 @@ export default function App() {
       document.body.classList.remove("is-scaled")
       const de = document.documentElement
       const docH = Math.max(de.scrollHeight, de.offsetHeight || 0)
+      // STABLE HEIGHT REFERENCE: iPadOS Safari's innerHeight changes as
+      // its toolbar auto-hides/restores, and refitting on every change
+      // zoom-jumped the whole composition mid-intro ("when bob designs
+      // it the screen moves"). 100svh is the SMALL viewport — constant
+      // regardless of the toolbar state — so the fit never jumps. On
+      // desktop svh === the window height, so nothing changes there.
+      if (!svhProbe) {
+        svhProbe = document.createElement("div")
+        svhProbe.style.cssText =
+          "position:fixed;top:0;left:0;width:0;height:100svh;pointer-events:none;visibility:hidden"
+        document.body.appendChild(svhProbe)
+      }
+      const zNow = parseFloat(getComputedStyle(document.body).zoom) || 1
+      let vpH = svhProbe.getBoundingClientRect().height / zNow
+      if (!(vpH > 0)) vpH = window.innerHeight
       // 1px of headroom: any overflow at all would show a scrollbar.
       // SCALE_CAP reins in the composition on big PC windows (where it
       // would otherwise sit at 100%): everything shrinks by the same
       // factor, so all proportions hold — it just breathes more.
       const SCALE_CAP = 0.93
-      const s = Math.min(SCALE_CAP, (window.innerHeight - 1) / Math.max(1, docH))
+      const s = Math.min(SCALE_CAP, (vpH - 1) / Math.max(1, docH))
       if (s < 0.999) {
         html.style.setProperty("--fit", String(s))
         document.body.classList.add("is-scaled")
@@ -1069,7 +1085,11 @@ export default function App() {
     const t = setTimeout(fit, 700)
     return () => {
       clearTimeout(t)
-      window.removeEventListener('resize', fit)
+      window.removeEventListener("resize", fit)
+      if (svhProbe) {
+        svhProbe.remove()
+        svhProbe = null
+      }
     }
   }, [])
 
