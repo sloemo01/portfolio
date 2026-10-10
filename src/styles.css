@@ -4426,8 +4426,9 @@ body {
   }
   .card .view-resume {
     position: absolute;
-    top: 182px;          /* 14px gaps top and bottom: clock ends 248,
-                            button 262-296, name starts 310 */
+    top: 264px;          /* down beside the name's second line ("Kanak",
+                            344-378): the chip shares that exact row on the
+                            right (x247-367), right edges on the clock's */
     right: 14px;
     left: auto;
     bottom: auto;
