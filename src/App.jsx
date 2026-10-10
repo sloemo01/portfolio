@@ -1080,12 +1080,48 @@ export default function App() {
     // layout would stay unscaled until the next visible resize). fit() is
     // one query + arithmetic, so calling it directly is cheap.
     fit()
-    window.addEventListener('resize', fit)
-    // fonts can settle after mount and change the nav/metrics
-    const t = setTimeout(fit, 700)
+    window.addEventListener("resize", fit)
+    // SETTLE, DON'T JUMP: the first fit measures before the fonts settle,
+    // so a later refit can find a different scale. Applying that late
+    // change rescales the WHOLE composition while bob is mid-design — on
+    // tablets the video showed the card snapping ~10% smaller at 1.4s
+    // ("when bob designs it the screen moves"). Small drift (<=1.5%) is
+    // imperceptible and applies immediately; a bigger change while the
+    // intro is running is stashed and applied at the handoff instead.
+    let pendingFit = false
+    const settleFit = () => {
+      const prev = html.style.getPropertyValue("--fit")
+      const had = document.body.classList.contains("is-scaled")
+      fit()
+      const next = html.style.getPropertyValue("--fit")
+      const a = parseFloat(prev) || 1
+      const b = parseFloat(next) || 1
+      if (window.__bdsIntro && Math.abs(b / a - 1) > 0.015) {
+        if (prev) html.style.setProperty("--fit", prev)
+        else html.style.removeProperty("--fit")
+        document.body.classList.toggle("is-scaled", had)
+        pendingFit = true
+      }
+    }
+    const onIntroDone = () => {
+      if (pendingFit) {
+        pendingFit = false
+        fit()
+      }
+    }
+    window.addEventListener("bds:intro-done", onIntroDone)
+    const t = setTimeout(settleFit, 900)
+    let t2 = null
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        t2 = setTimeout(settleFit, 250)
+      })
+    }
     return () => {
       clearTimeout(t)
+      if (t2) clearTimeout(t2)
       window.removeEventListener("resize", fit)
+      window.removeEventListener("bds:intro-done", onIntroDone)
       if (svhProbe) {
         svhProbe.remove()
         svhProbe = null
