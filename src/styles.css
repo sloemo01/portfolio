@@ -2926,18 +2926,17 @@ body {
   .nav-bar {
     width: 100%;
     height: 64px;
-    /* Tight under the card like the design. It cannot sit fully above
-       Safari's floating bar at rest (card 650 + chrome ends at screen
-       790, already inside the bar's band), so the deal is: at rest the
-       bar's glass only overlaps the nav's BLANK top sliver and the
-       card's blank bottom edge; every icon and label sits below it.
-       Measured geometry of the chrome (iPhone 15 Pro): top 770.5, dark
-       core bottom ~816.5, light rim to 818; screen fold at 852. The nav
-       icon row starts at navTop+15 = 805+gap and must clear 818, and the
-       label ink ends at 836+gap and must stay above 851. Window: gap
-       14-15. 10 left the icon tops ~4px under the glass rim ("its not
-       fixed"); 50 detached the nav ("spaced a lot"). */
-    margin-top: 14px;
+    /* The nav must sit ENTIRELY below Safari's glass. Measured chrome
+       (15 Pro): glass spans 770.5 -> rim at ~818; screen fold at 852.
+       The bar + card + nav don't fit above the glass (60 + 650 + 64 =
+       774 > 770.5), so the resolution is: the glass contains ONLY the
+       card's blank bottom edge and cream; the nav top edge docks at the
+       rim (navTop = 790 + gap, gap >= 27) and the icon row lands 832-852
+       with its ink fully visible; the text labels sit below the fold and
+       slide in on the first scroll. Earlier tries: gap 10/14 left the
+       nav's top edge + a 15px sliver showing through the glass ("its not
+       fixed"); 50 read as detached ("spaced a lot"); 16 sliced labels. */
+    margin-top: 27px;
   }
   .nav-item {
     gap: 3px;
