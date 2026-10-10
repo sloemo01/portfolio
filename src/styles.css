@@ -4461,10 +4461,11 @@ body {
   }
   .card .view-resume {
     position: absolute;
-    top: 339px;          /* centered on the name line (name ~342-380) */
-    right: calc(2.3% + 94px);  /* sits to the LEFT of the X logo with a
-                            ~20px gap: the socials' left edge is 2.3% +
-                            their ~74px width */
+    top: 250px;          /* rides the X logo's own row (its center sits
+                            at ~272 card-rel): same line, on its left */
+    right: calc(2.3% + 94px);  /* to the LEFT of the X logo with a ~20px
+                            gap: the socials' left edge is 2.3% + their
+                            ~74px width */
     left: auto;
     bottom: auto;
   }
