@@ -4426,13 +4426,19 @@ body {
   }
   .card .view-resume {
     position: absolute;
-    top: 179px;          /* even 11px gaps: clock ends 248, name starts
-                            310; matching the clock's width below it */
+    top: 182px;          /* 14px gaps top and bottom: clock ends 248,
+                            button 262-296, name starts 310 */
     right: 14px;
     left: auto;
     bottom: auto;
-    min-width: 146px;    /* same width as the clock above (x221-367) */
-    justify-content: center;
+    height: 34px;        /* reduced size — a quiet secondary chip */
+    padding: 0 12px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .card .view-resume svg {
+    width: 12px;
+    height: 12px;
   }
   .card .work-with-me {
     position: absolute;
