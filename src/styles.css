@@ -4429,9 +4429,8 @@ body {
     top: 188px;          /* back up under the clock: 8px clear of the
                             sky/black boundary (260) and level 8px above
                             the name line (310) — not hugging either */
-    right: 27px;         /* centered under the clock (clock spans
-                            221-367, the chip 234-354) so it sits off the
-                            card's right edge instead of hanging on it */
+    right: 5.1%;         /* right edge on the github logo's edge (the
+                            socials' own 5.1% inset), as asked */
     left: auto;
     bottom: auto;
     height: 34px;        /* reduced size — a quiet secondary chip */
@@ -4463,7 +4462,7 @@ body {
   .card .view-resume {
     position: absolute;
     top: 339px;          /* centered on the name line (name ~342-380) */
-    right: 14px;         /* the clock's right inset */
+    right: 2.3%;         /* the github logo's own inset — same right edge */
     left: auto;
     bottom: auto;
   }
