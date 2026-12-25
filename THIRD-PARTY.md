@@ -4,7 +4,7 @@ This portfolio is MIT licensed. These parts come from other people's work and ke
 
 | Part | From | License |
 | --- | --- | --- |
-| Water ripples, `src/components/ripples.js` and `ripples404.js` | [jquery.ripples](https://github.com/sirxemic/jquery.ripples), Copyright (c) 2017 Pim Schreurs | MIT |
+| Water on the 404 page, `src/components/ripples404.js` | [jquery.ripples](https://github.com/sirxemic/jquery.ripples), Copyright (c) 2017 Pim Schreurs | MIT |
 | Text morph, `src/chat/torph.js` and `TorphText.jsx` | [Torph](https://github.com/lochie/torph), Copyright (c) 2025 Lochie Axon | MIT |
 | Interface icons and the chat's design, `src/assets/gpui` | [DeepSeek Harness GPUI](https://github.com/sloemo01/deepseek-harness-gpui), Copyright (c) 2026 DeepSeek | MIT, see `src/assets/gpui/LICENSE.txt` |
 | Inter and JetBrains Mono, `src/assets/fonts` | [Inter](https://github.com/rsms/inter), [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | SIL Open Font License, texts next to the fonts |

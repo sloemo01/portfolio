@@ -1,7 +1,7 @@
 import { reflect } from './reflect.js'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { Moon, Sun, X } from 'lucide-react'
-import { cheer, knock } from '../sound.js'
+import { cheer, knock, note } from '../sound.js'
 import SplitFlapText from '../SplitFlapText.jsx'
 import FloatingBob from './FloatingBob.jsx'
 import Toys from './Toys.jsx'
@@ -511,7 +511,13 @@ const Sea = forwardRef(function Sea({ bobProps, afloat, rough, quest, onLive, on
               ref={sliderRef} type="range" min="0" max="1439" step="1"
               defaultValue={toSlider(S.hour)}
               aria-label="Time of day over the sea, from dawn to night"
-              onInput={(e) => { S.target = (Number(e.target.value) / 60 + 5) % 24; S.hour = S.target; setLive(false) }}
+              onInput={(e) => {
+                const was = Math.floor(S.hour), h = (Number(e.target.value) / 60 + 5) % 24
+                // a note for every hour it passes, highest at noon
+                if (Math.floor(h) !== was) note(Math.round(10 - Math.abs(h - 12) * 0.8), 'marimba', { emphasis: 'subtle' })
+                S.target = S.hour = h
+                setLive(false)
+              }}
               onPointerUp={(e) => e.target.blur()}
             />
             <Moon className="day-label" size={13} strokeWidth={1.75} aria-hidden="true" />

@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import buttonSvg from './button.svg?raw'
 
 // The button body (dark rounded rect + faint noise) as a same-origin data
-// URI — exactly what the ripples engine refracts via its WebGL shaders.
+// URI. The ripples are drawn over it.
 export const buttonSvgUri = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(buttonSvg)}`
 
 // States: idle → processing → success | failed → idle
 const STATE = { IDLE: 'idle', PROCESSING: 'processing', SUCCESS: 'success', FAILED: 'failed' }
+
+const PAY = window.matchMedia('(pointer: coarse)').matches ? 'Tap to pay' : 'Click to pay'
 
 export default function WaterButton() {
   const btnRef = useRef(null)
@@ -18,36 +20,19 @@ export default function WaterButton() {
   const [homeArmed, setHomeArmed] = useState(false) // success → "Continue to home"
   const [view, setView] = useState('payment') // 'payment' | 'home'
 
-  // The engine is code-split: not parsed, not loaded, not even fetched
-  // until the first click. Zero cost on page load.
-  const getEngine = () => {
-    if (!enginePromiseRef.current) {
-      enginePromiseRef.current = import('./ripples.js')
-    }
-    return enginePromiseRef.current
-  }
+  // Loaded with the button, so the first press already has its ripple.
+  const getEngine = () => (enginePromiseRef.current ||= import('./ripples.js'))
+  useEffect(() => { getEngine().catch(() => { enginePromiseRef.current = null }) }, [])
 
-  // The press itself: a ripple from where the finger landed (the middle,
-  // for a keyboard).
-  const press = async (el, x, y) => {
+  // A drop on the water. A ripple that fails must never stop the payment.
+  const splash = async (x, y, tint, strength) => {
     try {
       const { createRipples } = await getEngine()
-      if (!el.isConnected) return
-      if (!ripplesRef.current) {
-        // Capability-gated internally (WebGL + OES_texture_float) and
-        // prefers-reduced-motion aware: a silent no-op in all fallback
-        // cases, and the button stays fully functional.
-        ripplesRef.current = createRipples(el, {
-          imageUrl: buttonSvgUri,
-          dropRadius: 20,
-          perturbance: 0.05,
-          resolution: null, // auto: 256 desktop, 128 mobile / low-end
-        })
-      }
-      ripplesRef.current.setColor(0.75, 0.88, 1)
-      ripplesRef.current.drop(x, y, el.clientWidth * 0.07, 0.14)
+      const el = btnRef.current
+      if (!el) return
+      ripplesRef.current ||= createRipples(el)
+      ripplesRef.current.drop(x, y, tint, strength)
     } catch (err) {
-      // Engine failed to load or init: the payment still goes on.
       console.warn('Ripples unavailable:', err)
     }
   }
@@ -67,8 +52,9 @@ export default function WaterButton() {
       return
     }
 
+    // from where the finger landed (the middle, for a keyboard)
     const box = el.getBoundingClientRect()
-    const ripple = () => press(el, e.detail ? e.clientX - box.left : box.width / 2, e.detail ? e.clientY - box.top : box.height / 2)
+    const ripple = () => splash(e.detail ? e.clientX - box.left : box.width / 2, e.detail ? e.clientY - box.top : box.height / 2, [0.75, 0.88, 1], 1)
 
     if (isRetry) {
       // "Try again": re-run the payment with the armed scenario. The
@@ -90,27 +76,7 @@ export default function WaterButton() {
     if (state !== STATE.PROCESSING) return
     const t = setTimeout(() => {
       const el = btnRef.current
-      try {
-        if (el && ripplesRef.current) {
-          // Init here, at the verdict — 2.5s of processing gave the
-          // chunk+context+texture time to be ready; the 200ms bloom
-          // hides any last-frame init.
-          ripplesRef.current.init()
-          const rect = el.getBoundingClientRect()
-          // Tint the ripple to the verdict color, then fire it behind the
-          // result label as it blurs in. Green = success, red = failure.
-          if (scenario === 'success') {
-            ripplesRef.current.setColor(0.29, 0.87, 0.5) // #4ADE80
-          } else {
-            ripplesRef.current.setColor(0.97, 0.44, 0.44) // #F87171
-          }
-          ripplesRef.current.drop(rect.width / 2, rect.height / 2, rect.width * 0.1, 0.3)
-        }
-      } catch (err) {
-        // A failed ripple must never brick the flow — the verdict lands
-        // regardless.
-        console.warn('Verdict ripple failed:', err)
-      }
+      if (el) splash(el.clientWidth / 2, el.clientHeight / 2, scenario === 'success' ? [0.29, 0.87, 0.5] : [0.97, 0.44, 0.44], 1.25)
       // The ripple establishes first (~120ms), then the result label
       // blurs in over the wave — cause, then effect.
       setTimeout(() => {
@@ -242,12 +208,11 @@ export default function WaterButton() {
           ref={btnRef}
           type="button"
           className={`wb-water-button ${state}${retryArmed ? ' retry' : ''}${homeArmed ? ' home' : ''}`}
-          onPointerEnter={getEngine}
           onClick={handleClick}
-          aria-label={homeArmed ? 'Continue to home' : retryArmed ? 'Try again' : 'Click to pay'}
+          aria-label={homeArmed ? 'Continue to home' : retryArmed ? 'Try again' : PAY}
           style={{ backgroundImage: `url("${buttonSvgUri}")` }}
         >
-          <span className="wb-pay-label">Click to pay</span>
+          <span className="wb-pay-label">{PAY}</span>
 
           <span className="wb-processing-label">
             <span className="wb-spinner" aria-hidden="true" />

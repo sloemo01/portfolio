@@ -160,7 +160,8 @@ export function SlideToDesign({ static: isStatic = false }) {
 /*  Slider                                                             */
 /* ------------------------------------------------------------------ */
 
-export default function PenSlider() {
+// onSlide(value) is told about every move, onBounce() about letting go while stretched
+export default function PenSlider({ onSlide, onBounce }) {
   const [value, setValue] = useState(0) // 0..100
   const [smooth, setSmooth] = useState(false) // glide animation on click-jump
   const [stretchX, setStretchX] = useState(0) // -1..1 horizontal pull
@@ -340,11 +341,18 @@ export default function PenSlider() {
       }
       // Let go while stretched => spring back with a bounce
       if (stretched) {
+        onBounce?.()
         startSpring(stretchRef.current)
       }
     },
-    [value]
+    [value, onBounce]
   )
+
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) { first.current = false; return }
+    onSlide?.(value)
+  }, [value, onSlide])
 
   const onKeyDown = useCallback((e) => {
     const step = e.shiftKey ? 10 : 1

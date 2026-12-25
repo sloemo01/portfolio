@@ -3,6 +3,7 @@
 // part is a field of square dots that flow from the thumb to the left edge and
 // flicker. At the top level a small bob swims through them.
 import { useEffect, useRef } from 'react'
+import { knock, note } from '../sound.js'
 
 export const SWELLS = [
   { name: 'Calm', storm: 0, color: [154, 154, 154], life: 0.35 },
@@ -105,10 +106,15 @@ export default function Swell({ level, onLevel }) {
     const r = track.current.getBoundingClientRect()
     return Math.min(1, Math.max(0, (e.clientX - r.left - INSET - THUMB_W / 2) / (r.width - 2 * INSET - THUMB_W)))
   }
+  // the rougher the sea, the deeper the note
+  const pick = (n) => {
+    if (n === now.current) return
+    n === LAST ? knock(0) : note(8 - 2 * n)
+    onLevel(n)
+  }
   const move = (e) => {
     drag.current = at(e)
-    const n = Math.round(drag.current * LAST)
-    if (n !== now.current) onLevel(n)
+    pick(Math.round(drag.current * LAST))
   }
   return (
     <div className="swell">
@@ -124,8 +130,8 @@ export default function Swell({ level, onLevel }) {
         onPointerCancel={() => { drag.current = null }}
         onKeyDown={(e) => {
           const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]
-          if (step) { e.preventDefault(); onLevel(Math.min(LAST, Math.max(0, level + step))) }
-          else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); onLevel(e.key === 'End' ? LAST : 0) }
+          if (step) { e.preventDefault(); pick(Math.min(LAST, Math.max(0, level + step))) }
+          else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); pick(e.key === 'End' ? LAST : 0) }
         }}
       >
         <canvas ref={canvas} />

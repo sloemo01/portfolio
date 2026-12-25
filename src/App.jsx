@@ -308,11 +308,11 @@ function Portfolio({ onRoute }) {
             <a className="view-resume" href="/Nehal-Kanak-Resume.pdf" target="_blank" rel="noreferrer">
               <Sheet /><span><span className="view">view </span>resume</span>
             </a>
+            <WorkWithMe />
             <div className="home-socials">
               <a className="home-social" href="https://x.com/sloemo_dzn" target="_blank" rel="noreferrer" aria-label="X (Twitter)"><XMark size={15} /></a>
               <a className="home-social" href="https://github.com/sloemo01" target="_blank" rel="noreferrer" aria-label="GitHub"><GitHubMark size={18} /></a>
             </div>
-            <WorkWithMe />
           </div>
         </header>
 

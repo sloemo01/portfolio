@@ -87,8 +87,7 @@ const waterInlined = waterSrc
   .replace("import('./ripples.js')", 'Promise.resolve({ createRipples })')
 
 const WATER_DEPS = `// ============================================================
-// Inlined dependency: ripples.js — WebGL ripple engine
-// (same-origin data-URI image refraction; capability-gated)
+// Inlined dependency: ripples.js, the rings on the water (WebGL)
 // ============================================================
 ${ripplesInlined}
 export { createRipples }

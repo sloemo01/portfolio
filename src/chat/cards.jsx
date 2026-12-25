@@ -1,6 +1,6 @@
 import { Atom } from './gpui.jsx'
 import { Bar, useMindContext } from './useMind.jsx'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Check, CloudLightning, Copy, Download, FileText, Globe, Moon, Package, Scale, Radio, Send, Sun, Sunrise, Sunset } from 'lucide-react'
 import WaterButton from '../components/WaterButton.jsx'
 import PenSlider from '../components/PenSlider.jsx'
@@ -226,12 +226,31 @@ function Stack() {
   )
 }
 
+// The pen slider plays a scale: a note for every tenth, up and down.
+const boing = () => note(0, 'plank')
+function PenToy() {
+  const at = useRef(0), runs = useRef([])
+  useEffect(() => () => runs.current.forEach(clearTimeout), [])
+  const slide = useCallback((value) => {
+    const to = Math.floor(value / 10 + 0.001), from = at.current, way = Math.sign(to - from)
+    if (!way) return
+    at.current = to
+    runs.current.forEach(clearTimeout)
+    // a jump runs through the notes in between, as the handle glides past them
+    runs.current = Array.from({ length: Math.abs(to - from) }, (_, i) => {
+      const n = from + way * (i + 1)
+      return setTimeout(() => { note(n, 'marimba', { emphasis: 'subtle' }); if (n === 10) note(5, 'glass') }, i * 32)
+    })
+  }, [])
+  return <PenSlider onSlide={slide} onBounce={boing} />
+}
+
 const feel = { pick: () => play('select'), star: () => note(7, 'glass'), unstar: () => note(2, 'glass'), slide: (n) => note(n + 1, 'glass'), fast: () => play('toggle'), team: () => play('toggle'), open: () => play('open', { emphasis: 'subtle' }), close: () => play('close', { emphasis: 'subtle' }) }
 const Picker = () => <ModelPicker onFeel={(what, n) => feel[what]?.(n)} />
 const TOYS = [
   ['picker', 'model picker', 'from deepseek harness', Picker],
   ['water', 'water button', 'webgl ripples', WaterButton],
-  ['pen', 'pen slider', 'rubber-band physics', PenSlider],
+  ['pen', 'pen slider', 'rubber-band physics', PenToy],
   ['wwm', 'work with me', 'eyes · blush · blink', WorkWithMeButton],
   ['atc', 'add to cart', 'waapi timeline', AddToCartButton],
 ]
