@@ -24,7 +24,8 @@ const cases = {
 cases.fallback.push('write me a random python script for a random thingy', 'can you write a haiku about react', 'give me a css trick', 'write me an email',
   'what is a react hook?', 'who won the world cup in 2022?', 'why is the sky blue?', 'explain rust to me', 'is python slow?', 'write me smth in c++', 'write me a random c code', 'whats 2+2')
 cases.stack.push('do you know python?', 'what languages do you know', 'what tools', 'can you write rust code?')
-cases.work.push('give me an example of your work', 'show me your code on github')
+cases.source = ['is this site open source?', 'is this open source', 'what license is it', 'can i use your code', 'where is the source code', 'mit license?']
+cases.work.push('open source projects', 'give me an example of your work', 'show me your code on github')
 cases.graphics = ['show me your behance', 'do you do branding?', 'typography', 'can you design a logo for me', 'what is atom']
 cases.about.push('who is this', 'who is the designer')
 for (const [id, list] of Object.entries(cases)) {

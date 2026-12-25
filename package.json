@@ -2,11 +2,13 @@
   "name": "sloemo-portfolio",
   "private": true,
   "version": "0.0.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "node --test test/*.test.js",
     "check-key": "node scripts/check-key.mjs"
   },
   "dependencies": {

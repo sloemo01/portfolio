@@ -24,7 +24,8 @@ export const NOTES = [
   ['diorama', 'Diorama is a playbook and code kit by Nehal for tiny Three.js scenes on a slab, in pixel art or toon style.'],
   ['wakely', 'Wakely is a menu bar app by Nehal, written in Swift. It keeps a Mac working with the lid closed, so downloads, builds and coding agents keep running.'],
   ['isom3trics isometrics isometric', 'isom3trics is a skill by Nehal with twenty examples for building Three.js figures of objects and mechanisms that really move.'],
-  ['project projects favourite favorite like likes enjoy interested', 'The projects by Nehal are DeepSeek Harness GPUI, Diorama, Wakely, isom3trics and bob. Nehal likes playful, tactile interfaces.'],
+  ['source opensource license licence mit repository repo fork', 'The code of this portfolio is open source on GitHub under the MIT license. Anyone may use and change it.'],
+  ['project projects favourite favorite like likes enjoy interested', 'The projects by Nehal are DeepSeek Harness GPUI, Diorama, Wakely, isom3trics, bob and this portfolio. Nehal likes playful, tactile interfaces.'],
 ].map(([keys, note]) => ({ keys: new Set(keys.split(' ')), note }))
 
 export const UNSURE = "That isn't in my notes, and I'd rather not guess. Nehal can answer it properly by email."

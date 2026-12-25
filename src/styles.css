@@ -516,6 +516,8 @@ a { color: inherit; text-decoration: none; }
 .work-art video { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.6s var(--ease); }
 .work-art.is-bob { place-items: center; background: #1f2a35; }
 .work-art.is-bob svg { width: 96px; height: 96px; }
+.work-art.is-site { position: relative; }
+.work-art.is-site canvas { width: 100%; height: 100%; display: block; }
 .work-text { padding: 14px 16px 14px; display: flex; flex-direction: column; flex: 1; }
 .work h3 { font-size: 15px; line-height: 22px; font-weight: 500; }
 .work-tag { font: 400 11px/18px var(--mono); color: var(--caption); }

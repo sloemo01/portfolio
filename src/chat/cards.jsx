@@ -1,7 +1,7 @@
 import { Atom } from './gpui.jsx'
 import { Bar, useMindContext } from './useMind.jsx'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Check, CloudLightning, Copy, Download, FileText, Globe, Moon, Package, Radio, Send, Sun, Sunrise, Sunset } from 'lucide-react'
+import { ArrowUpRight, Check, CloudLightning, Copy, Download, FileText, Globe, Moon, Package, Scale, Radio, Send, Sun, Sunrise, Sunset } from 'lucide-react'
 import WaterButton from '../components/WaterButton.jsx'
 import PenSlider from '../components/PenSlider.jsx'
 import WorkWithMeButton from '../components/WorkWithMeButton.jsx'
@@ -57,6 +57,11 @@ const PROJECTS = [
     desc: 'A morphing character with 24 faces. He built this page while you watched.',
     repo: `${GH}/bob`, pkg: 'https://www.npmjs.com/package/@sloemo/bob',
   },
+  {
+    id: 'portfolio', name: 'This portfolio', tag: 'react · webgl · open source', art: 'site',
+    desc: 'The page you are on: the chat, the 3D sea, the ghost ship and bob. Take it apart and use what you like.',
+    repo: `${GH}/sloemo-portfolio`, license: `${GH}/sloemo-portfolio/blob/main/LICENSE`,
+  },
 ]
 
 // a silent loop that only plays while it's on screen
@@ -90,7 +95,7 @@ function Project({ p, wide }) {
   return (
     <article className={`work${wide ? ' is-wide' : ''}`}>
       <a className={`work-art is-${p.art || 'video'}`} href={p.site || p.repo} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden="true">
-        {p.video ? <Loop src={p.video} poster={p.poster} label={p.name} /> : p.art === 'bob' ? <BobFace /> : <HarnessArt />}
+        {p.video ? <Loop src={p.video} poster={p.poster} label={p.name} /> : p.art === 'bob' ? <BobFace /> : p.art === 'site' ? <LiveSea /> : <HarnessArt />}
       </a>
       <div className="work-text">
         <h3>{p.name}</h3>
@@ -100,6 +105,7 @@ function Project({ p, wide }) {
           <a href={p.repo} target="_blank" rel="noreferrer"><GitHubMark size={15} />code</a>
           {p.site ? <a href={p.site} target="_blank" rel="noreferrer"><Globe size={15} />site</a> : null}
           {p.pkg ? <a href={p.pkg} target="_blank" rel="noreferrer"><Package size={15} />npm</a> : null}
+          {p.license ? <a href={p.license} target="_blank" rel="noreferrer"><Scale size={15} />MIT license</a> : null}
         </div>
       </div>
     </article>
@@ -303,7 +309,7 @@ const Forward = ({ question, onWake }) => (
 )
 
 export default function Card({ kind, question, setSky, onWake }) {
-  if (kind === 'work') return <div className="works">{PROJECTS.map((p, i) => <Project p={p} key={p.id} wide={i === 0} />)}</div>
+  if (kind === 'work') return <div className="works">{PROJECTS.map((p, i) => <Project p={p} key={p.id} wide={i === 0 || p.art === 'site'} />)}</div>
   if (kind.startsWith('work:')) return <div className="works"><Project p={PROJECTS.find((p) => p.id === kind.slice(5))} wide /></div>
   if (kind === 'about') return <div className="about"><Crafts setSky={setSky} /><Stack /></div>
   if (kind === 'crafts') return <Crafts setSky={setSky} />

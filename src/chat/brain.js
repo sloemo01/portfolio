@@ -36,7 +36,7 @@ export const TOPICS = [
     id: 'work', hash: 'work', ask: 'show me your work',
     words: { work: 3, works: 3, project: 4, projects: 4, built: 3, build: 2, made: 2, portfolio: 2, shipped: 3, repo: 3, repos: 3, github: 3, showcase: 4, case: 1, studies: 2 },
     phrases: ['your work', 'what have you made', 'what have you built', 'side projects', 'open source'],
-    say: ["Five things I've built. They're all on GitHub, so you can read the code too."],
+    say: ["Six things I've built, and the last one is the page you're on. They're all on GitHub, so you can read the code too."],
     card: 'work', face: 'draw', next: ['harness', 'play', 'contact'],
   },
   {
@@ -98,7 +98,14 @@ export const TOPICS = [
     words: { site: 4, website: 4, page: 2, portfolio: 2, animation: 3, chat: 3, chatbox: 4, intro: 4 },
     phrases: ['how did you make', 'how was this made', 'how is this built', 'this site', 'this website', 'this portfolio'],
     say: ["Mostly in Figma, then React and hand-written WebGL. When the page loads, bob lays it out with a Figma cursor, and that isn't a video: he's resizing the real elements. The answers are ones I wrote, and bob has a small AI brain for the rest."],
-    face: 'draw', next: ['sea', 'bob', 'stack'],
+    face: 'draw', next: ['source', 'sea', 'bob'],
+  },
+  {
+    id: 'source', ask: 'is this site open source?',
+    words: { source: 5, opensource: 7, mit: 6, license: 6, licence: 6, licensed: 5, fork: 5, clone: 5 },
+    phrases: ['this open source', 'it open source', 'site open source', 'website open source', 'portfolio open source', 'source code', 'mit license', 'use your code', 'copy this site', 'copy this website'],
+    say: ["Yes, all of it, under the MIT license. The chat, the sea, the ghost ship, the Kraken and bob are on GitHub. Copy it, change it, even sell what you make with it. Just keep the license note."],
+    card: 'work:portfolio', face: 'wink', next: ['made', 'work', 'play'],
   },
   {
     id: 'ai', ask: 'are you an AI?',

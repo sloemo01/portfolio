@@ -1,7 +1,7 @@
 /**
  * WaterRipples — vanilla ES module port of sirxemic/jquery.ripples (MIT).
- * Source: https://github.com/sirxemic/jquery.ripples (vendored in
- * vendor/jquery.ripples for provenance; this file is the production port).
+ * Source: https://github.com/sirxemic/jquery.ripples
+ * MIT License, Copyright (c) 2017 Pim Schreurs.
  *
  * Production optimizations over the original:
  *  - No jQuery: the wrapper is plain DOM/CSS reads (~50 lines replaced).
