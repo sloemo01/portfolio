@@ -45,6 +45,16 @@ test('an empty reply goes to the next model', async () => {
   assert.equal(r.body.say, 'Yes, Nehal writes Rust.')
   assert.deepEqual(r.went.map(([, b]) => b.model.split('/')[1]), ['google', 'meta'])
 })
+test('a question that hangs is asked once more, then goes to the next model', async () => {
+  const hang = () => { throw Object.assign(new Error('late'), { name: 'TimeoutError' }) }
+  let n = 0
+  const once = await call('POST', 'does nehal write rust?', { keys: ALL, net: () => (n++ ? says('Yes, Nehal writes Rust.') : hang()) })
+  assert.deepEqual(once.went.map(([, b]) => b.model.split('/')[1]), ['google', 'google'])
+  assert.equal(once.body.say, 'Yes, Nehal writes Rust.')
+  const always = await call('POST', 'does nehal write rust?', { keys: ALL, net: hang })
+  assert.deepEqual(always.went.slice(0, 3).map(([, b]) => b.model.split('/')[1]), ['google', 'google', 'meta'])
+  assert.equal(always.went.length, 5)
+})
 test('an invented claim is not passed on', async () => {
   assert.equal((await call('POST', 'does nehal write rust?', { keys: ALL, net: () => says('Yes, Nehal wrote Rust at Google for 12 years.') })).body.say, null)
 })

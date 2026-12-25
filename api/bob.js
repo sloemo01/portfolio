@@ -40,7 +40,7 @@ async function askOne(s, q) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.key}` },
     body: JSON.stringify({ ...s.body, ...room, messages: prompt(q), temperature: long ? 0.7 : 0.3 }),
-    signal: AbortSignal.timeout(long ? 12000 : 7000),
+    signal: AbortSignal.timeout(long ? 12000 : 4500),
   })
   if (!res.ok) {
     const why = await res.text().catch(() => '')
@@ -70,11 +70,16 @@ export default async function handler(req, res) {
   const full = await take(req)
   if (full) return res.status(full === 'broken' ? 503 : 429).json({ say: null, rest: full.endsWith('Day') })
   const went = []
-  for (const s of list) {
+  // now and then a question just hangs there; asked again, it takes a second
+  const line = [...list]
+  for (const s of line) {
     try {
       const reply = await askOne(s, q)
       return res.status(200).json({ ...(honest(reply.say, q) ? reply : { say: null, code: null }), by: s.by })
-    } catch (e) { went.push(e); console.warn('bob:', e.message) }   // busy, out of quota or down: the next one
+    } catch (e) {
+      if (e.name === 'TimeoutError' && !went.length && !wantsCode(q)) line.splice(1, 0, s)
+      went.push(e); console.warn('bob:', e.message)
+    }   // busy, out of quota or down: the next one
   }
   // one bad reply is only that: the next question may go fine
   if (went.some((e) => e.odd)) return res.status(200).json({ say: null, code: null, by: list[0].by })
