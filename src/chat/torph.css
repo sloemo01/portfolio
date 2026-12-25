@@ -1,0 +1,6 @@
+/* text that turns into its next value (morph.rs) */
+.torph { position: relative; display: inline-block; white-space: pre; vertical-align: top; }
+/* Safari can draw a line a little wider than it measures it, and cuts off the last letter */
+.torph > span:first-child { display: inline-block; padding-right: 4px; margin-right: -4px; }
+.torph-layer { position: absolute; inset: 0 -4px; padding-left: 4px; overflow: hidden; color: inherit; }
+.torph-layer i { position: absolute; top: 0; margin-left: 4px; font-style: normal; white-space: pre; will-change: transform, opacity; }

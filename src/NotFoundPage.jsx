@@ -100,8 +100,7 @@ export default function NotFoundPage() {
     const arm = async () => {
       try {
         await Promise.all([
-          document.fonts.load('400 170px Fraunces'),
-          document.fonts.load('600 170px Fraunces'),
+          document.fonts.load('600 170px Inter'),
         ])
         await document.fonts.ready
       } catch {
@@ -210,8 +209,8 @@ export default function NotFoundPage() {
         <button type="button" className="nf-home" onClick={() => go('#home')}>
           back home
         </button>
-        <button type="button" className="nf-ghost" onClick={() => go('#components')}>
-          explore the components
+        <button type="button" className="nf-ghost" onClick={() => go('#play')}>
+          play with something
         </button>
       </div>
 

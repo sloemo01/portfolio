@@ -6,15 +6,19 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check-key": "node scripts/check-key.mjs"
   },
   "dependencies": {
+    "@anaarsonist/ruido": "^0.2.3",
     "@fontsource-variable/space-grotesk": "^5.1.0",
+    "@huggingface/transformers": "^4.3.2",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0",
     "lucide-react": "^1.41.0",
     "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react-dom": "^18.2.0",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.2.1",

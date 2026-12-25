@@ -289,6 +289,7 @@ export default function PenSlider() {
       }
       cancelAnimationFrame(raf.current)
       raf.current = requestAnimationFrame(() => {
+        if (!downInfo.current) return      // let go before this frame came
         const shell = shellRef.current
         const shellRect = shell.getBoundingClientRect()
         const scale = shellRect.width / TRACK_W

@@ -9,7 +9,8 @@
 //       PenSlider    → none (react only)
 //       WorkWithMe   → none (react only)
 //       AddToCart    → none (react only)
-//   - the component's scoped CSS (extracted from styles.css by section
+//       ModelPicker  → torph.js + TorphText.jsx (the text morph)
+//   - the component's scoped CSS (extracted from toys.css by section
 //     markers) as a clearly-marked section to paste into your stylesheet
 //
 // The generated file is a plain .jsx — drop it into any Vite + React
@@ -21,7 +22,12 @@ import wwmSrc from './WorkWithMeButton.jsx?raw'
 import atcSrc from './AddToCartButton.jsx?raw'
 import ripplesSrc from './ripples.js?raw'
 import buttonSvg from './button.svg?raw'
-import stylesSrc from '../styles.css?raw'
+import stylesSrc from '../toys.css?raw'
+import pickerSrc from './ModelPicker.jsx?raw'
+import pickerCss from './modelpicker.css?raw'
+import diffSrc from '../chat/torph.js?raw'
+import torphSrc from '../chat/TorphText.jsx?raw'
+import torphCss from '../chat/torph.css?raw'
 
 const MIT_HEADER = `/*
  * MIT License
@@ -48,7 +54,7 @@ const MIT_HEADER = `/*
  */
 `
 
-// ---- scoped CSS extraction (by section markers in styles.css) ----
+// ---- scoped CSS extraction (by section markers in toys.css) ----
 const WB_MARKER = '/* ============ WATER BUTTON (scoped wb-) ============ */'
 const PS_MARKER = '/* ============ PEN SLIDER (scoped ps-) ============ */'
 const WWM_MARKER = '/* ============ WORK WITH ME COMPONENT (components page) ============'
@@ -93,6 +99,12 @@ export { createRipples }
 const buttonSvg = \`${buttonSvg}\`
 `
 
+const PICKER_DEPS = `// ============================================================
+// Inlined dependency: the text morph of the model name
+// ============================================================
+${diffSrc}
+${torphSrc.replace(/^import .*\n/gm, '')}`.replace(/^export /gm, '') + '\n'
+
 function buildComponent(key) {
   const specs = {
     water: {
@@ -124,11 +136,20 @@ function buildComponent(key) {
       note: 'Add-to-cart button — cart exits left, label morphs to "Added!", cart returns. Web Animations API timeline.',
     },
   }
+  specs.picker = {
+    filename: 'ModelPicker.jsx',
+    source: pickerSrc.replace("import { Torph } from '../chat/TorphText.jsx'\n", ''),
+    deps: PICKER_DEPS,
+    css: `${pickerCss.trim()}\n${torphCss.trim()}`,
+    note: 'Model picker with an effort slider, rebuilt for the web from DeepSeek Harness GPUI\n// (MIT, Copyright (c) 2026 DeepSeek). The provider marks belong to their owners.',
+  }
   const s = specs[key]
   if (!s) return null
 
+  // the styles go inside a comment, so their own comments have to go
+  const css = s.css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\n/gm, '')
   const cssBlock = s.css
-    ? `\n// ============================================================\n// Scoped styles — paste into your styles.css (or a CSS module)\n// ============================================================\n/*\n${s.css}\n*/\n`
+    ? `\n// ============================================================\n// Scoped styles — paste into your styles.css (or a CSS module)\n// ============================================================\n/*\n${css}\n*/\n`
     : ''
 
   const content = `${MIT_HEADER}

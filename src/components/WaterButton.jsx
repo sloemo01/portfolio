@@ -27,7 +27,32 @@ export default function WaterButton() {
     return enginePromiseRef.current
   }
 
-  const handleClick = async () => {
+  // The press itself: a ripple from where the finger landed (the middle,
+  // for a keyboard).
+  const press = async (el, x, y) => {
+    try {
+      const { createRipples } = await getEngine()
+      if (!el.isConnected) return
+      if (!ripplesRef.current) {
+        // Capability-gated internally (WebGL + OES_texture_float) and
+        // prefers-reduced-motion aware: a silent no-op in all fallback
+        // cases, and the button stays fully functional.
+        ripplesRef.current = createRipples(el, {
+          imageUrl: buttonSvgUri,
+          dropRadius: 20,
+          perturbance: 0.05,
+          resolution: null, // auto: 256 desktop, 128 mobile / low-end
+        })
+      }
+      ripplesRef.current.setColor(0.75, 0.88, 1)
+      ripplesRef.current.drop(x, y, el.clientWidth * 0.07, 0.14)
+    } catch (err) {
+      // Engine failed to load or init: the payment still goes on.
+      console.warn('Ripples unavailable:', err)
+    }
+  }
+
+  const handleClick = (e) => {
     const isRetry = state === STATE.FAILED && retryArmed
     const isHome = state === STATE.SUCCESS && homeArmed
     if (state !== STATE.IDLE && !isRetry && !isHome) return
@@ -42,34 +67,19 @@ export default function WaterButton() {
       return
     }
 
+    const box = el.getBoundingClientRect()
+    const ripple = () => press(el, e.detail ? e.clientX - box.left : box.width / 2, e.detail ? e.clientY - box.top : box.height / 2)
+
     if (isRetry) {
       // "Try again": re-run the payment with the armed scenario. The
       // engine instance persists — the verdict ripple fires again.
+      ripple()
       setRetryArmed(false)
       setState(STATE.PROCESSING)
       return
     }
 
-    try {
-      const { createRipples } = await getEngine()
-      if (!ripplesRef.current) {
-        // Lazy engine: no WebGL context, canvas, or loop until the
-        // verdict. Capability-gated internally (WebGL +
-        // OES_texture_float) and prefers-reduced-motion aware — a
-        // silent no-op in all fallback cases, and the button stays
-        // fully functional.
-        ripplesRef.current = createRipples(el, {
-          imageUrl: buttonSvgUri,
-          dropRadius: 20,
-          perturbance: 0.05,
-          resolution: null, // auto: 256 desktop, 128 mobile / low-end
-        })
-      }
-    } catch (err) {
-      // Engine failed to load or init — the state change still happens.
-      console.warn('Ripples unavailable:', err)
-    }
-
+    ripple()
     setState(STATE.PROCESSING)
   }
 
@@ -94,7 +104,7 @@ export default function WaterButton() {
           } else {
             ripplesRef.current.setColor(0.97, 0.44, 0.44) // #F87171
           }
-          ripplesRef.current.drop(rect.width / 2, rect.height / 2, 40, 0.3)
+          ripplesRef.current.drop(rect.width / 2, rect.height / 2, rect.width * 0.1, 0.3)
         }
       } catch (err) {
         // A failed ripple must never brick the flow — the verdict lands
@@ -168,11 +178,11 @@ export default function WaterButton() {
     <div className="wb-stage">
       {view === 'home' ? (
         <div className="wb-home-view">
-          <svg className="wb-home-view-icon" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+          <svg className="wb-home-view-icon" viewBox="0 0 64 64" aria-hidden="true">
             <path
               d="M9 30 L32 9 L55 30"
               fill="none"
-              stroke="#181818"
+              stroke="currentColor"
               strokeWidth="4"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -180,7 +190,7 @@ export default function WaterButton() {
             <path
               d="M15 27 V55 H49 V27"
               fill="none"
-              stroke="#181818"
+              stroke="currentColor"
               strokeWidth="4"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -188,13 +198,13 @@ export default function WaterButton() {
             <path
               d="M27 55 V37 H37 V55"
               fill="none"
-              stroke="#181818"
+              stroke="currentColor"
               strokeWidth="4"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
           </svg>
-          <h1 className="wb-home-title">You're home</h1>
+          <p className="wb-home-title">You're home</p>
           <p className="wb-home-sub">Payment complete — see you next time.</p>
           <button
             type="button"
@@ -232,6 +242,7 @@ export default function WaterButton() {
           ref={btnRef}
           type="button"
           className={`wb-water-button ${state}${retryArmed ? ' retry' : ''}${homeArmed ? ' home' : ''}`}
+          onPointerEnter={getEngine}
           onClick={handleClick}
           aria-label={homeArmed ? 'Continue to home' : retryArmed ? 'Try again' : 'Click to pay'}
           style={{ backgroundImage: `url("${buttonSvgUri}")` }}
@@ -244,7 +255,7 @@ export default function WaterButton() {
           </span>
 
           <span className="wb-complete-label wb-result-label">
-            <svg className="wb-tick" viewBox="0 0 32 32" width="35" height="35" aria-hidden="true">
+            <svg className="wb-tick" viewBox="0 0 32 32" width="18" height="18" aria-hidden="true">
               <circle cx="16" cy="16" r="14.5" fill="none" stroke="#4ADE80" strokeWidth="2.2" />
               <path
                 d="M9.5 16.4 L14 21 L22.5 12"
@@ -259,7 +270,7 @@ export default function WaterButton() {
           </span>
 
           <span className="wb-failed-label wb-result-label">
-            <svg className="wb-tick" viewBox="0 0 32 32" width="35" height="35" aria-hidden="true">
+            <svg className="wb-tick" viewBox="0 0 32 32" width="18" height="18" aria-hidden="true">
               <circle cx="16" cy="16" r="14.5" fill="none" stroke="#F87171" strokeWidth="2.2" />
               <path
                 d="M11.5 11.5 L20.5 20.5 M20.5 11.5 L11.5 20.5"
@@ -273,7 +284,7 @@ export default function WaterButton() {
           </span>
 
           <span className="wb-retry-label">
-            <svg className="wb-retry-icon" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+            <svg className="wb-retry-icon" viewBox="0 0 32 32" width="17" height="17" aria-hidden="true">
               <path
                 d="M25.5 16a9.5 9.5 0 1 1-2.8-6.7"
                 fill="none"
@@ -294,7 +305,7 @@ export default function WaterButton() {
           </span>
 
           <span className="wb-home-label">
-            <svg className="wb-home-icon" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+            <svg className="wb-home-icon" viewBox="0 0 32 32" width="17" height="17" aria-hidden="true">
               <path
                 d="M4.5 15 L16 4.5 L27.5 15"
                 fill="none"

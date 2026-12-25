@@ -1,7 +1,7 @@
 /* sloemo portfolio — offline service worker
    Caches the app shell so an offline reload still boots the app
    (which then shows the custom 404 page via navigator.onLine). */
-const CACHE = 'sloemo-v3'
+const CACHE = 'sloemo-v4'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -27,7 +27,9 @@ self.addEventListener('fetch', (e) => {
   const req = e.request
   if (req.method !== 'GET') return
   const url = new URL(req.url)
-  if (url.origin !== location.origin) return // skip CDN icons / Spotify
+  if (req.headers.has('range')) return // video seeks need the network
+  if (url.origin !== location.origin) return // skip fonts and analytics
+  if (url.pathname.startsWith('/api/')) return // Bob's brain is never answered from the cache
 
   if (req.mode === 'navigate') {
     // network first; offline → cached shell (the app boots and shows 404)

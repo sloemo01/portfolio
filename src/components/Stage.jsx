@@ -63,13 +63,13 @@ function HeldEyes({ face, gaze, blink, lid, uid }) {
   });
 }
 
-function Extras({ face }) {
+function Extras({ face, pose }) {
   return DATA.extraKeys.map((k) => {
     if (k === "dots" || !(face.ex[k] > 0)) return null;
     return (
       <g key={k}>
         {DATA.extras[k].map((s, idx) => (
-          <path key={idx} d={s.d} fill={s.fill || "none"} stroke={s.stroke || "none"}
+          <path key={idx} d={pose?.[`${k}#${idx}`] || s.d} fill={s.fill || "none"} stroke={s.stroke || "none"}
             strokeWidth={s.sw || undefined} strokeLinecap="round" strokeLinejoin="round" />
         ))}
       </g>
@@ -96,7 +96,10 @@ function DotsRow({ dotsT }) {
 }
 
 export default function Stage({ faceIdx, color, bodyFill, dotInk, dotR, gaze, blink, morph, bodyScale = 1, dotsT = 0,
-                               bodyFrom = "circle", bodyKey = "circle", bodyT = 1, ringFill = null, uid = "s" }) {
+                               bodyFrom = "circle", bodyKey = "circle", bodyT = 1, ringFill = null, uid = "s", pose = null, from = null, to = null, dots = null }) {
+  // pose: shapes of the held face that are in motion. from / to: the shapes a
+  // morph leaves and lands on, where they differ from the drawn faces.
+  // dots: where the three dots of the typing and spinning faces are now.
   // body: the settled plain circle is the exact baseline (fill driven by
   // bodyFill — the face's colour, inked to the period on collapse). Anything
   // else renders the engine's ring through the frame transform below.
@@ -119,8 +122,8 @@ export default function Stage({ faceIdx, color, bodyFill, dotInk, dotR, gaze, bl
     if (morph.kind === "dot") {
       return morph.dir === "in" ? faceToDot(faceIdx, ink, r0, at) : dotToFace(faceIdx, ink, r0, at);
     }
-    return getTransition(faceIdx, morph.j, null, null).items;
-  }, [morph && morph.kind, morph && morph.j, morph && morph.dir, faceIdx, ink, r0, atX, atY]);
+    return getTransition(faceIdx, morph.j, from, to).items;
+  }, [morph && morph.kind, morph && morph.j, morph && morph.dir, faceIdx, ink, r0, atX, atY, from, to]);
 
   const face = DATA.faces[faceIdx];
   const faceB = morph && morph.kind === "face" ? DATA.faces[morph.j] : null;
@@ -133,7 +136,7 @@ export default function Stage({ faceIdx, color, bodyFill, dotInk, dotR, gaze, bl
   // items render exactly the way the bob app renders them: fill rings, stroked
   // centerlines, stroke reveals, with ink lerped between the pair's ends
   const renders = items
-    ? items.map((it) => ({ r: renderItem(it, morph.t, null) }))
+    ? items.map((it) => ({ r: renderItem(it, morph.t, dots) }))
     : [];
 
   const lidFill = bf ? (ringFill || color) : (bodyFill || color);
@@ -158,8 +161,8 @@ export default function Stage({ faceIdx, color, bodyFill, dotInk, dotR, gaze, bl
   ) : (
     <g>
       <HeldEyes face={face} gaze={gaze} blink={blink} lid={lidFill} uid={uid} />
-      <Extras face={face} />
-      {faceIdx === 1 && <DotsRow dotsT={dotsT} />}
+      <Extras face={face} pose={pose} />
+      {dots && face.ex.dots > 0 ? dots.map((p, k) => <circle key={k} cx={p[0]} cy={p[1]} r="52" fill="#050505" />) : faceIdx === 1 && <DotsRow dotsT={dotsT} />}
     </g>
   );
 

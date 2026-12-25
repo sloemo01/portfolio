@@ -1,0 +1,128 @@
+/* work with me — the primary pill; relative so its hover ring anchors here */
+.work-with-me {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 23px;   /* left side stretched 5% (~9px) wider */
+  border-radius: 999px;
+  background: #ffffff;
+  color: #151515;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 15px;     /* bigger text */
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;   /* softer lift */
+}
+
+/* invisible 14px hit ring around the button — hover (and click) activate
+   14px outside the visible pill, so the eyes/blush respond early.
+   Hover-only: touch devices keep their normal tap behavior. */
+@media (hover: hover) {
+  .work-with-me::before {
+    content: '';
+    position: absolute;
+    inset: -14px;
+    border-radius: inherit;
+    pointer-events: auto;
+  }
+}
+
+.work-with-me:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+}
+
+.work-with-me:active {
+  transform: translateY(0);
+}
+
+/* two eyes per the Figma design (1:19) — tall ovals in the card's dark
+   colour, white highlight filling the eye and touching the edges */
+.follow-eyes {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  position: relative;   /* anchor for the blush ovals — without this they
+                           position against the button and land off-center */
+}
+
+.follow-eye {
+  position: relative;
+  width: 16px;
+  height: 30px;   /* rx:ry = 106:204 ≈ 1:1.92 — scaled down from 20×38
+                     so the eyes balance the 15px text (58% of the 52px
+                     button instead of 73%) */
+  transition: transform 0.15s ease-in-out;   /* blink squash */
+}
+
+/* the dark oval — a PAINTED child (border-radius AA'd by the
+   rasterizer). The glint is NOT clipped by the eye at all: it's a
+   sibling on top, and the part that pokes out the oval's edge lands
+   on the button's white — white-on-white, invisible. No clip → no
+   aliased clip edge, and the glint stays transform-driven
+   (composited → smooth movement). */
+.follow-eye-oval {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #151515;   /* same dark as the card */
+}
+
+/* blink — the oval squashes to a slit (glint clipped by overflow) */
+.follow-eyes.is-blinking .follow-eye {
+  transform: scaleY(0.06);
+}
+
+/* white highlight — 73% × 34% of the eye (scaled down from Figma's
+   76.9% × 43.6% so the eye reads DARK with a glint, not a white blob
+   with a thin dark rim). CENTERED so the orbit is symmetric (the JS
+   -50% offsets + radius sweep the whole eye edge to edge — no side
+   is constrained).
+   It never leaves the oval: past the edge, white on a white button, it would
+   look like a bite out of the eye. */
+.follow-glint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 54%;
+  height: 30%;
+  border-radius: 50%;
+  background: #ffffff;
+  display: block;
+  z-index: 1;             /* above the oval */
+  will-change: transform;  /* composited layer → smooth movement */
+}
+
+/* blush ovals — Figma: #FF2E2E, ~88% of the eye's rx, centered on the
+   eye's bottom edge, offset outward. ALL values are % of the eyes
+   container so the blush scales with the eyes at every size (desktop
+   46×38, mobile 40×32 — never drifts off). Hidden by default; fades in
+   slowly on hover / touch (like a blush). */
+.follow-blush {
+  position: absolute;
+  width: 38.26%;   /* 88% of an eye's width (eye = 43.48% of container) */
+  height: 22.7%;   /* 22.7% of the eye's height (Figma 92.51/408) */
+  border-radius: 50%;
+  background: #ff2e2e;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+
+.follow-blush.left {
+  left: -7.6%;     /* pokes out the left edge, under the left eye */
+  top: 88.2%;      /* center sits on the eyes' bottom edge */
+}
+
+.follow-blush.right {
+  left: 73.9%;     /* under the right eye, offset outward */
+  top: 88.2%;
+}
+
+.work-with-me:hover .follow-blush,
+.work-with-me.is-touched .follow-blush {
+  opacity: 1;
+}

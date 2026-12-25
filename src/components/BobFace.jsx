@@ -8,20 +8,21 @@
 // NOTE: the portfolio's Stage takes individual props (faceIdx, morph, ...),
 // NOT the bob app's snap object — the snapshot is destructured here.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Stage from "./Stage";
-import { createClock } from "../engine/clock";
+import { createClock, DOTS_SPIN } from "../engine/clock";
+import { ellipsePath, lerpColor } from "../engine/geom";
 import DATA from "../data.json";
 
+// the spinning face starts from its orbit, not from the typing row
+const ORBIT = Object.fromEntries(DOTS_SPIN.map((p, k) => ["dots#" + k, ellipsePath(p[0], p[1], 52, 52)]));
+
 export default function BobFace() {
+  const uid = useId().replace(/:/g, "");   // several can be on screen at once
   const clockRef = useRef(null);
   if (!clockRef.current) clockRef.current = createClock({});
 
   const [snap, setSnap] = useState(() => clockRef.current.snapshot());
-  // ms since the current face landed — drives the held micro-animations
-  // (the dots bounce on the typing face, the Z's float, ...). Only face 1
-  // (the typing face, 0-based) uses it here, same as the typing scene.
-  const holdRef = useRef({ i: -1, t0: performance.now() });
 
   useEffect(() => {
     let raf;
@@ -29,10 +30,7 @@ export default function BobFace() {
     const loop = (now) => {
       const dt = Math.min(80, now - last);
       last = now;
-      const s = clockRef.current.step(dt);
-      const h = holdRef.current;
-      if (s.i !== h.i || s.phase === "morph") { h.i = s.i; h.t0 = now; }
-      setSnap(s);
+      setSnap(clockRef.current.step(dt));
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -40,26 +38,40 @@ export default function BobFace() {
   }, []);
 
   const faceIdx = snap.i | 0;
+  // the raw time: Stage does the easing
   const morph = snap.phase === "morph"
-    ? { kind: "face", j: snap.j, t: snap.t }
+    ? { kind: "face", j: snap.j, t: snap.tRaw }
     : null;
-  const dotsT = faceIdx === 1 && !morph ? performance.now() - holdRef.current.t0 : 0;
+  // a morph leaves from what is on screen: the gaze, and the pose of whatever
+  // the face is holding. One object per morph, so it is worked out once.
+  const left = useRef(null);
+  if (!morph) left.current = null;
+  else if (!left.current) {
+    left.current = { ...snap.frozenGaze, ...snap.frozenZzz, ...snap.frozenTear, ...snap.frozenChev, ...snap.frozenPen, ...snap.frozenTool, ...snap.frozenMag, ...snap.frozenClock };
+    snap.frozenDots?.forEach((p, k) => { left.current["dots#" + k] = ellipsePath(p[0], p[1], 52, 52); });
+  }
+  const pose = snap.zzz || snap.tear || snap.chev5 || snap.pen || snap.tool || snap.mag || snap.needle;
+  const ink = morph ? lerpColor(DATA.faces[faceIdx].color, DATA.faces[morph.j].color, morph.t) : DATA.faces[faceIdx].color;
+  const dots = snap.dots.pos.map((p, k) => [p[0], p[1] + snap.dots.bob[k]]);
 
   return (
     <span className="projects-pfp" aria-hidden="true">
       <Stage
         faceIdx={faceIdx}
-        color={DATA.faces[faceIdx].color}
-        bodyFill={DATA.faces[faceIdx].color}
+        color={ink}
+        bodyFill={ink}
+        pose={pose}
+        from={left.current}
+        to={morph && morph.j === 2 ? ORBIT : null}
         gaze={snap.gaze}
         blink={snap.blink}
         morph={morph}
         bodyScale={1}
-        dotsT={dotsT}
+        dots={dots}
         bodyFrom="circle"
         bodyKey="circle"
         bodyT={1}
-        uid="proj"
+        uid={uid}
       />
     </span>
   );

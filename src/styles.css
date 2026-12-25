@@ -1,4497 +1,750 @@
+/* The portfolio, in the design of DeepSeek Harness GPUI (dark). Its measures
+   and colours are kept as they are in the app: 28px message box, 20px bubbles,
+   36px rail buttons, 24px lines. */
+
+@font-face { font-family: 'Inter'; font-weight: 400; font-display: swap; src: url('./assets/fonts/inter-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-weight: 500; font-display: swap; src: url('./assets/fonts/inter-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-weight: 600; font-display: swap; src: url('./assets/fonts/inter-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 400; font-display: swap; src: url('./assets/fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2'); }
+
 :root {
-  --light: #d9d9d9;
-  --dark: #191818;
-  --ink: #191818;
   --paper: #f2f2f2;
-  --accent: #d9e14d;
+  --bg: #151517;
+  --layer-1: #232324;
+  --layer-2: #2c2c2e;
+  --layer-3: #353638;
+  --side: #1b1b1c;
+  --text: #f9fafb;
+  --text-2: #cfd3d6;
+  --text-3: #adb2b8;
+  --caption: #8b9099;
+  --line-1: rgb(255 255 255 / 0.06);
+  --line-2: rgb(255 255 255 / 0.12);
+  --hover: rgb(255 255 255 / 0.08);
+  --press: rgb(255 255 255 / 0.14);
+  --blue: #7aaaff;
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --spring: cubic-bezier(0.2, 1.1, 0.3, 1);
+  --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --gap: 10px;
+  --edge: 24px;                 /* side clearance of the chat column */
+  --pad: 8px;                   /* between the window's edge and the panels in it */
+  --round: 28px;                /* the window */
+  --inner: calc(var(--round) - var(--pad));   /* anything --pad inside it, so both corners share a centre */
+  --out: cubic-bezier(0.19, 1, 0.22, 1);
 }
 
-* {
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body {
   margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-html,
-body {
-  height: 100%;
-}
-
-body {
-  font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  overflow: hidden;
   background: var(--paper);
-  color: var(--ink);
+  color: var(--text);
+  font: 400 15px/24px 'Inter', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.icon { display: inline-grid; flex: none; }
+.icon svg { width: 100%; height: 100%; display: block; }
 
-#root {
-  min-height: 100dvh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-}
-
-.page {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  position: relative;   /* anchor for the overlaying page cards */
-}
-
-#root {
-  padding-bottom: 40px;
-}
-
-/* DESKTOP: reserve the floating-controls zone above the card. The
-   day-slider pill (37px) + the Spotify button (34px) sit above the
-   card with a 16px gap, clamped to at least 28px from the top edge —
-   28 + 37 + 16 = 81px. Without this floor, a short window lets the
-   card's top reach y=24 while the pill still renders at y=28, so the
-   slider and Spotify button land INSIDE the card (over the WebGL
-   banner). Mobile/tablet already reserves 84px via the 1400px block. */
-@media (min-width: 1401px) {
-  #root {
-    padding-top: 81px;
-  }
-}
-
-/* DESKTOP: uniform composition scale so the whole thing always fits one
-   screen. The page content is effectively FIXED size (the type/stack
-   clamps bottom out), so the composition cannot be squashed by resizing
-   the card — shrinking the card just clips the pages. Scaling the whole
-   subtree with `zoom` keeps every proportion identical (type, gaps, the
-   floating pill/button) at any window height. --fit is set by JS in
-   App.jsx: min(1, viewportHeight / naturalHeight). */
-@media (min-width: 1401px) {
-  /* DESKTOP player bottom band: lyrics (left) · transport (center) ·
-     volume (right), all vertically centered on one line. The transport
-     therefore sits on the CARD's axis — the two 1fr side columns are
-     equal, so the middle column is centered regardless of how wide the
-     lyrics pill or the volume slider are. Columns are assigned
-     EXPLICITLY: DOM order is controls, volume, lyrics, so auto-placement
-     would drop the transport into column 1 and nothing would center.
-     Every dimension is cqw/clamp, so the band scales with the card — and
-     the card scales as one unit under the composition zoom. */
-  .player-bottom {
-    position: absolute;
-    left: 0;
-    right: 0;
-    /* same offset the transport row used, so the whole band sits exactly
-       where the controls used to */
-    bottom: clamp(30px, 4cqw, 55px);
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    padding: 0 clamp(44px, 6cqw, 88px);
-    z-index: 1;
-  }
-  /* Every child is pinned to row 1. Without this, grid auto-placement is
-     SPARSE: DOM order is controls(col2) → volume(col3) → lyrics(col1),
-     and by the time the cursor reaches lyrics it has already passed
-     column 1 — so lyrics was pushed to a SECOND row (band grew to 86px,
-     lyrics 43px below the others). */
-  .player-bottom .player-side {
-    grid-row: 1;
-    grid-column: 1;
-    justify-self: start;
-    position: static;
-  }
-  .player-bottom .player-controls {
-    grid-row: 1;
-    grid-column: 2;
-    justify-self: center;
-  }
-  .player-bottom .player-vol {
-    grid-row: 1;
-    grid-column: 3;
-    justify-self: end;
-    position: static;
-  }
-
-  body {
-    position: relative;   /* containing block for the portaled pill + button */
-    zoom: var(--fit, 1);
-  }
-  #root {
-    /* zoom scales rendered px, so the viewport-height floor must be
-       divided by it to still fill the screen visually */
-    min-height: calc(100dvh / var(--fit, 1));
-  }
-  /* once scaled, the composition fits — nothing left to scroll, and any
-     sub-pixel rounding must not produce a scrollbar */
-  body.is-scaled {
-    overflow: hidden;
-  }
-}
-
-/* UNIVERSAL FIT (tablet + desktop): the zoom trio again for the 769-1400
-   tier — tablets previously never consumed --fit (set in JS but the rule
-   sat inside the 1401 media block), so an iPad in landscape scrolled with
-   the nav half off-screen. Phones (<=768) stay out: their fixed safe-area
-   geometry must not be zoomed. */
-@media (min-width: 769px) {
-  body {
-    position: relative;
-    zoom: var(--fit, 1);
-  }
-  #root {
-    min-height: calc(100dvh / var(--fit, 1));
-  }
-  body.is-scaled {
-    overflow: hidden;
-  }
-}
-
-/* ============ CARD ============
-   The card is a CONTAINER: every internal size uses cqw units
-   (1cqw = 1% of the card's own width), so the whole card scales
-   as one unit in any viewport — preview pane, full browser, mobile. */
+/* ---------- the window ---------- */
 .card {
-  position: relative;
-  container-type: inline-size;
-  width: min(1150px, 90%);
-  aspect-ratio: 1400 / 780;
-  border-radius: clamp(20px, 3.14cqw, 44px);
-  overflow: hidden;
-  background: var(--light);
-  box-shadow: 0 30px 80px rgba(25, 24, 24, 0.18);
-}
-
-.card-top {
-  position: absolute;
-  inset: 0 0 62% 0;
-  background: var(--light);
-}
-
-.card-bottom {
-  position: absolute;
-  inset: 38% 0 0 0;
-  background: var(--dark);
-}
-
-/* ============ KOI POND (top area) ============ */
-.koi-zone {
-  position: absolute;
-  top: -1px;
-  left: 0;
-  right: 0;
-  height: calc(38% + 1px);
-  overflow: hidden;
-}
-
-.koi-wrap {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-
-.koi-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.pond-status {
-  position: absolute;
-  top: 6px;
-  right: 10px;
-  font-size: 10px;
-  font-family: ui-monospace, monospace;
-  color: rgba(255, 255, 255, 0.55);
-  z-index: 5;
-  pointer-events: none;
-}
-
-/* ============ KOI POND (top area) ============ */
-.koi-zone {
-  position: absolute;
-  top: -1px;
-  left: 0;
-  right: 0;
-  height: calc(38% + 1px);
-  overflow: hidden;
-}
-
-.koi-wrap {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-
-.koi-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  cursor: crosshair;
-}
-
-.pond-status {
-  position: absolute;
-  top: 6px;
-  right: 10px;
-  font-size: 10px;
-  font-family: ui-monospace, monospace;
-  color: rgba(255, 255, 255, 0.55);
-  z-index: 5;
-  pointer-events: none;
-}
-
-/* ============ WATER (top area) ============ */
-.koi-zone {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 38%;
-  overflow: hidden;
-}
-
-.water-wrap {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-
-.water-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.water-status {
-  position: absolute;
-  top: 6px;
-  right: 10px;
-  font-size: 10px;
-  font-family: ui-monospace, monospace;
-  color: rgba(255, 255, 255, 0.55);
-  z-index: 5;
-  pointer-events: none;
-}
-
-/* ============ DAY-CYCLE SLIDER (OUTSIDE banner, above top-right) ============ */
-.day-slider {
+  position: fixed;
+  left: 0; right: 0; top: var(--app-y, 0px);
+  height: calc(var(--app-h, 100dvh) - 2 * var(--gap) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin: calc(var(--gap) + env(safe-area-inset-top)) calc(var(--gap) + env(safe-area-inset-right)) 0 calc(var(--gap) + env(safe-area-inset-left));
   display: flex;
-  align-items: center;
-  gap: 8px;
-  z-index: 7;
-  /* left padding matches the LIVE button's vertical padding (6px) so the
-     gap from the pill's left edge to LIVE equals the gap above/below it */
-  padding: 6px 11px 6px 6px;
-  border-radius: 999px;
-  background: #191818;
-  /* blur in on mount AND on every return from another page — scoped to
-     :not(.is-blurred) so the animation is removed when the blur-out class
-     lands (a running animation would override the transition) and
-     re-applied on return (blur in again). `backwards` = the end state
-     never persists. */
-  animation: slider-blur-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  overflow: hidden;
+  border-radius: var(--round);
+  background: var(--bg);
+  box-shadow: 0 20px 60px rgba(25, 24, 24, 0.2);
 }
+.main { container: main / inline-size; flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
 
-.day-slider.is-blurred {
-  animation: none;   /* let the transition own opacity/filter */
-}
-
-@keyframes slider-blur-in {
-  from {
-    opacity: 0;
-    filter: blur(10px);
-  }
-  to {
-    opacity: 1;
-    filter: blur(0);
-  }
-}
-.day-slider .day-label {
-  color: rgba(255, 255, 255, 0.85);
+/* ---------- the sidebar pill, and the rail it folds into ----------
+   Folding only changes its width. Bob and the icons stand on one line, 20px
+   from its edge in both, so nothing but the words has to move. */
+.side {
   flex: none;
-}
-.day-slider input[type='range'] {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 170px;
-  height: 3px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.30);
-  outline: none;
-  cursor: pointer;
-}
-.day-slider input[type='range']::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #ffffff;
-  border: none;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-}
-.day-slider input[type='range']::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #ffffff;
-  border: none;
-}
-.day-slider .day-live {
-  -webkit-appearance: none;
-  appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  background: #ffffff;
-  color: #0a0f14;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  font-family: ui-monospace, monospace;
-  padding: 6px 13px;
-  border-radius: 999px;
-  cursor: pointer;
-  line-height: 1;
-  text-align: center;
-  text-indent: 2px;         /* fixed nudge — counteracts letter-spacing trailing space */
-  transition: background 0.15s ease;
-}
-.day-slider .day-live:hover {
-  background: #f2f2f2;
-}
-
-/* ============ HOME SOCIALS (X + GitHub) ============
-   Desktop: just below the water banner (under the clock), in the dark
-   content area — NOT inside the WebGL banner.
-   Mobile: bottom right, above the meta row. */
-.home-socials {
-  position: absolute;
-  top: calc(38% + 14px);   /* below the banner seam, in the dark area */
-  right: 2.3%;   /* 30% closer to the right edge than 3.25% */
-  z-index: 8;
+  width: 244px;
+  margin: var(--pad);
+  padding: 10px 8px 8px;
   display: flex;
-  gap: 18px;   /* breathing room between the two logos */
-}
-
-.home-social {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  /* plain logo — no pill, no border, no text */
-  transition: transform 0.15s ease, opacity 0.15s ease;
-}
-
-.home-social:hover {
-  transform: scale(1.08);
-  opacity: 0.85;
-}
-
-.home-social:active {
-  transform: scale(0.94);
-}
-
-.home-social img {
-  width: 26px;
-  height: 26px;
-  object-fit: contain;
-}
-
-/* GitHub's glyph is optically smaller than X's — bump it so both read
-   the same size */
-.home-social img[alt='GitHub'] {
-  width: 30px;
-  height: 30px;
-}
-
-/* ============ CARD ACTIONS (bottom right: view resume + work with me) ==== */
-.card-actions {
-  position: absolute;
-  right: 2.6%;   /* 60% further right than before — on the socials' line */
-  bottom: 5%;
-  z-index: 8;
-  display: flex;
-  align-items: center;
-  gap: 16px;   /* wider than the 14px hover ring, so the two never touch */
-}
-
-/* view resume — secondary ghost pill beside the primary white one */
-.view-resume {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 44px;   /* exact match for .work-with-me (30px eyes + 14px padding) */
-  padding: 0 18px;
-  border-radius: 999px;
-  border: 1px solid rgba(242, 242, 242, 0.32);
-  background: rgba(242, 242, 242, 0.05);
-  color: var(--paper);
-  font-family: 'Inter', system-ui, sans-serif;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: calc(var(--round) - var(--pad));
+  background: var(--side);
+  box-shadow: inset 0 0 0 1px var(--line-1);
   font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-decoration: none;
-  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
-}
-
-.view-resume:hover {
-  transform: translateY(-2px);
-  border-color: rgba(242, 242, 242, 0.55);
-  background: rgba(242, 242, 242, 0.1);
-}
-
-.view-resume:active {
-  transform: translateY(0);
-}
-
-/* work with me — the primary pill; relative so its hover ring anchors here */
-.work-with-me {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 14px 7px 23px;   /* left side stretched 5% (~9px) wider */
-  border-radius: 999px;
-  background: #ffffff;
-  color: #151515;
-  font-family: 'Inter', system-ui, sans-serif;
-  font-size: 15px;     /* bigger text */
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-decoration: none;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;   /* softer lift */
-}
-
-/* invisible 14px hit ring around the button — hover (and click) activate
-   14px outside the visible pill, so the eyes/blush respond early.
-   Hover-only: touch devices keep their normal tap behavior. */
-@media (hover: hover) {
-  .work-with-me::before {
-    content: '';
-    position: absolute;
-    inset: -14px;
-    border-radius: inherit;
-    pointer-events: auto;
-  }
-}
-
-.work-with-me:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
-}
-
-.work-with-me:active {
-  transform: translateY(0);
-}
-
-/* two eyes per the Figma design (1:19) — tall ovals in the card's dark
-   colour, white highlight filling the eye and touching the edges */
-.follow-eyes {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  position: relative;   /* anchor for the blush ovals — without this they
-                           position against the button and land off-center */
-}
-
-.follow-eye {
-  position: relative;
-  width: 16px;
-  height: 30px;   /* rx:ry = 106:204 ≈ 1:1.92 — scaled down from 20×38
-                     so the eyes balance the 15px text (58% of the 52px
-                     button instead of 73%) */
-  transition: transform 0.15s ease-in-out;   /* blink squash */
-}
-
-/* the dark oval — a PAINTED child (border-radius AA'd by the
-   rasterizer). The glint is NOT clipped by the eye at all: it's a
-   sibling on top, and the part that pokes out the oval's edge lands
-   on the button's white — white-on-white, invisible. No clip → no
-   aliased clip edge, and the glint stays transform-driven
-   (composited → smooth movement). */
-.follow-eye-oval {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: #151515;   /* same dark as the card */
-}
-
-/* blink — the oval squashes to a slit (glint clipped by overflow) */
-.follow-eyes.is-blinking .follow-eye {
-  transform: scaleY(0.06);
-}
-
-/* white highlight — 73% × 34% of the eye (scaled down from Figma's
-   76.9% × 43.6% so the eye reads DARK with a glint, not a white blob
-   with a thin dark rim). CENTERED so the orbit is symmetric (the JS
-   -50% offsets + radius sweep the whole eye edge to edge — no side
-   is constrained).
-   transform-driven (composited → smooth). No clip anywhere: the part
-   poking out the oval is white-on-white against the button. */
-.follow-glint {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 73%;
-  height: 34%;
-  border-radius: 50%;
-  background: #ffffff;
-  display: block;
-  z-index: 1;             /* above the oval */
-  will-change: transform;  /* composited layer → smooth movement */
-}
-
-/* blush ovals — Figma: #FF2E2E, ~88% of the eye's rx, centered on the
-   eye's bottom edge, offset outward. ALL values are % of the eyes
-   container so the blush scales with the eyes at every size (desktop
-   46×38, mobile 40×32 — never drifts off). Hidden by default; fades in
-   slowly on hover / touch (like a blush). */
-.follow-blush {
-  position: absolute;
-  width: 38.26%;   /* 88% of an eye's width (eye = 43.48% of container) */
-  height: 22.7%;   /* 22.7% of the eye's height (Figma 92.51/408) */
-  border-radius: 50%;
-  background: #ff2e2e;
-  opacity: 0;
-  transition: opacity 0.6s ease;
-  pointer-events: none;
-}
-
-.follow-blush.left {
-  left: -7.6%;     /* pokes out the left edge, under the left eye */
-  top: 88.2%;      /* center sits on the eyes' bottom edge */
-}
-
-.follow-blush.right {
-  left: 73.9%;     /* under the right eye, offset outward */
-  top: 88.2%;
-}
-
-.work-with-me:hover .follow-blush,
-.work-with-me.is-touched .follow-blush {
-  opacity: 1;
-}
-
-/* ============ WORK WITH ME COMPONENT (components page) ============
-   Self-contained copy of the home button — scoped wwm- classes so the
-   home page's .work-with-me styles are untouched. */
-.wwm-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 16px;   /* SYMMETRIC — the home button's asymmetric
-                          23px left padding (a home-specific request)
-                          leaked into the components copy, shifting the
-                          eyes+text left inside the pill. Balanced here. */
-  border-radius: 999px;
-  background: #ffffff;
-  color: #151515;
-  font-family: 'Inter', system-ui, sans-serif;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-decoration: none;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-  touch-action: manipulation;
-  /* button reset — it's a <button> now (no mailto on the components
-     page; click blooms the blush for 5s instead) */
-  border: none;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.wwm-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
-}
-
-.wwm-button:active {
-  transform: translateY(0);
-}
-
-.wwm-eyes {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  position: relative;   /* anchor for the blush ovals */
-}
-
-.wwm-eye {
-  position: relative;
-  width: 16px;
-  height: 30px;   /* rx:ry = 106:204 ≈ 1:1.92 — same balance as home */
-  transition: transform 0.15s ease-in-out;   /* blink squash */
-}
-
-/* the dark oval — a PAINTED child (border-radius AA'd by the
-   rasterizer). The glint is NOT clipped by the eye at all: it's a
-   sibling on top, and the part that pokes out the oval's edge lands
-   on the button's white — white-on-white, invisible. No clip → no
-   aliased clip edge, and the glint stays transform-driven
-   (composited → smooth movement). */
-.wwm-eye-oval {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: #151515;   /* same dark as the card */
-}
-
-/* blink — the oval squashes to a slit */
-.wwm-eyes.is-blinking .wwm-eye {
-  transform: scaleY(0.06);
-}
-
-.wwm-glint {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 73%;
-  height: 34%;
-  border-radius: 50%;
-  background: #ffffff;
-  display: block;
-  z-index: 1;             /* above the oval */
-  will-change: transform;  /* composited layer → smooth movement */
-}
-
-/* blush ovals — same % geometry as the home eyes */
-.wwm-blush {
-  position: absolute;
-  width: 38.26%;
-  height: 22.7%;
-  border-radius: 50%;
-  background: #ff2e2e;
-  opacity: 0;
-  transition: opacity 0.6s ease;
-  pointer-events: none;
-}
-
-.wwm-blush.left {
-  left: -7.6%;
-  top: 88.2%;
-}
-
-.wwm-blush.right {
-  left: 73.9%;
-  top: 88.2%;
-}
-
-.wwm-button:hover .wwm-blush,
-.wwm-button.is-touched .wwm-blush {
-  opacity: 1;
-}
-
-/* inside the expanded card / preview — normal size, centered */
-.component-card.is-expanded .wwm-button {
-  margin: auto;
-}
-/* in the PREVIEW (non-expanded), margin:auto would absorb ALL free
-   space and override the preview's bottom alignment (justify-content:
-   flex-end) — the button floated 2px higher than water/pen. Horizontal
-   auto only; vertical placement follows the preview's flex-end. */
-.component-preview .wwm-button {
-  margin: 0 auto;
-}
-
-/* the preview is STATIC — no hover, no click, no blush, no lift. The
-   component only works after the eye-icon morph (desktop AND mobile). */
-.component-preview .wwm-button {
-  pointer-events: none;
-}
-.component-preview .wwm-button:hover {
-  transform: none;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
-}
-.component-preview .wwm-button:hover .wwm-blush {
-  opacity: 0;
-}
-
-/* ============ 404 / NOT FOUND ============
-   Same dark rectangle as the other pages — a lost page shouldn't feel
-   like a different website. The "404" glyphs are baked into a canvas
-   texture (see NotFoundPage.jsx) that the WebGL ripple engine refracts:
-   click the numbers and the ink bends like water. */
-.notfound-page {
-  --page-radius: clamp(20px, 3.14cqw, 44px);
-  width: min(1150px, 90%);
-  aspect-ratio: 1400 / 780;
-  border-radius: var(--page-radius);
-  background: #151515;
-  box-shadow: 0 30px 80px rgba(25, 24, 24, 0.18);
-  padding: clamp(18px, 2.2cqw, 30px) clamp(44px, 6cqw, 88px) clamp(49px, 5.2cqw, 69px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  color: #f2f2f2;
-  overflow: hidden;
-  position: relative;
-}
-
-.nf-head {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  margin-bottom: clamp(8px, 1cqw, 14px);
-}
-
-.nf-ripple-text {
-  position: relative;
-  z-index: 0; /* stacking context: the z-index:-1 ripple canvas paints
-                 ABOVE the CSS background texture, below the (transparent)
-                 DOM text — same recipe as the text-ripple demo */
-  font-family: 'Fraunces', Georgia, serif;
-  font-size: clamp(120px, 18cqh, 190px);
-  font-weight: 600;
-  line-height: 1.05;
-  color: #f2ede4; /* visible until the baked texture is ready */
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-  background-position: 0 0;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-  cursor: crosshair;
-}
-/* Ripple mode: the DOM glyphs go transparent — the visible "404" is the
-   baked canvas texture, which is what the WebGL wave refracts. */
-.nf-ripple-text.ripple {
-  color: transparent;
-}
-
-.nf-caption {
-  font-family: 'Fraunces', Georgia, serif;
-  font-size: clamp(20px, 2.4cqw, 34px);
-  font-weight: 500;
-  color: #f2ede4;
-  margin-top: clamp(10px, 1.4cqw, 20px);
-  letter-spacing: 0.005em;
-}
-
-.nf-body {
-  max-width: 46ch;
-  font-family: 'Inter', system-ui, sans-serif;
-  font-size: clamp(12px, 1.15cqw, 16px);
-  line-height: 1.65;
-  color: #8a857c;
-  margin-top: clamp(8px, 1cqw, 14px);
-}
-
-.nf-actions {
-  display: flex;
-  align-items: center;
-  gap: clamp(10px, 1.4cqw, 20px);
-  margin-top: clamp(16px, 2.3cqw, 32px);
-}
-
-.nf-home {
-  border: none;
-  border-radius: 999px;
-  background: #f2ede4;
-  color: #151515;
-  font-family: 'Inter', system-ui, sans-serif;
-  font-size: clamp(12px, 1.1cqw, 15px);
-  font-weight: 600;
-  padding: clamp(8px, 0.9cqw, 12px) clamp(18px, 2cqw, 28px);
-  cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-.nf-home:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 8px 24px rgba(242, 237, 228, 0.18);
-}
-
-.nf-ghost {
-  border: 1px solid #2e2d2b;
-  border-radius: 999px;
-  background: transparent;
-  color: #8a857c;
-  font-family: 'Inter', system-ui, sans-serif;
-  font-size: clamp(12px, 1.1cqw, 15px);
-  font-weight: 500;
-  padding: clamp(8px, 0.9cqw, 12px) clamp(18px, 2cqw, 28px);
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
-}
-.nf-ghost:hover {
-  color: #f2ede4;
-  border-color: #8a857c;
-}
-
-.nf-hint {
-  font-family: 'Inter', system-ui, sans-serif;
-  font-size: clamp(10px, 0.9cqw, 13px);
-  letter-spacing: 0.02em;
-  color: #5c5851;
-  margin-top: clamp(14px, 2cqw, 28px);
-}
-
-/* ============ SPOTIFY PLAYER ============
-   Floating connect button (left of the day-slider pill) + player-mode
-   overlay inside the home card. The button blurs out with the pill on
-   other pages; the overlay replaces the card's content while playing. */
-.spotify-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 1px solid #282828;
-  background: #1d1d1f;
-  cursor: pointer;
-  z-index: 60;
-  /* emboss: light top sheen + dark bottom inset — the house recipe */
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.6),
-    0 2px 6px rgba(0, 0, 0, 0.3);
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.2s ease,
-    opacity 0.4s ease;
-}
-.spotify-btn:hover {
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.6),
-    0 0 14px rgba(242, 237, 228, 0.35);
-}
-.spotify-btn:active {
-  transform: scale(0.94);
-}
-.spotify-btn.is-on {
-  border-color: rgba(29, 185, 84, 0.6);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.6),
-    0 0 12px rgba(29, 185, 84, 0.4);
-}
-.spotify-btn.is-blurred {
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* player overlay — a TRANSPARENT layer over the card's content area.
-   It reuses the card's own slots: album art sits where the photo tile
-   sits, the track name where "sloemo" sits, the artist where the role
-   sits, the controls where work-with-me sits. The card's original
-   content fades out underneath (see .card.is-player below). */
-.player-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 30;
-  animation: progressive-blur 0.6s cubic-bezier(0.22, 0.9, 0.3, 1) both;
-}
-/* frosted panel — ONLY below the water banner (top 38% is the WebGL
-   zone and must stay crisp). SOLID dark — the same #151515 as the
-   card's bottom half, no gradient, no glow. The blur stays for the
-   glass feel but the base is the rectangle's own black. */
-.player-overlay::before {
-  content: '';
-  position: absolute;
-  top: 38%;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: #151515;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  z-index: -1;
-}
-/* top-right: search icon + exit pill, below the clock */
-.player-top {
-  position: absolute;
-  top: calc(38% + 14px);
-  right: 2.3%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  z-index: 2;
-}
-/* the search pill flies ABOVE the backdrop during the morph — but
-   ONLY the pill. The exit button fades OUT entirely while the modal
-   is open (the translucent backdrop would otherwise ghost it through),
-   and fades back in on close. */
-.player-top.is-above .player-search-btn,
-.player-top.is-closing .player-search-btn {
-  position: relative;
-  z-index: 50;
-}
-.player-top.is-above .player-exit {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.25s ease;
-}
-.player-top:not(.is-above) .player-exit {
-  opacity: 1;
-  transition: opacity 0.25s ease;
-}
-.player-search-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border: 1px solid #282828;
-  border-radius: 999px;
-  /* frosted glass — translucent + blur, matching the day-slider pill */
-  background: rgba(25, 24, 24, 0.6);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: #a6a6a6;
-  padding: clamp(7px, 0.8cqw, 10px) clamp(14px, 1.4cqw, 18px);
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
-}
-.player-search-label {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(11px, 1cqw, 13px);
-  font-weight: 500;
-  white-space: nowrap;
-}
-.player-search-btn:hover {
-  color: #f2ede4;
-  border-color: #555555;
-}
-.player-search-btn:active {
-  transform: scale(0.95);
-}
-.player-search-btn.is-on {
-  color: #151515;
-  background: #f2ede4;
-  border-color: #f2ede4;
-}
-/* exit player — white pill, black text, sits in the dark part of the
-   card just BELOW the clock (the clock is bottom-right inside the
-   water banner; this lands right under the 38% seam, where the socials
-   live in normal mode — they're hidden in player mode, so the spot is
-   free). */
-.player-exit {
-  border: none;
-  border-radius: 999px;
-  background: #f2ede4;
-  color: #151515;
-  font-family: 'Space Grotesk', sans-serif;   /* the site's font */
-  font-size: clamp(12px, 1.1cqw, 15px);
-  font-weight: 600;
-  padding: clamp(7px, 0.8cqw, 10px) clamp(16px, 1.6cqw, 22px);
-  cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-.player-exit:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 8px 24px rgba(242, 237, 228, 0.18);
-}
-.player-exit:active {
-  transform: scale(0.96);
-}
-/* album art — the photo tile's exact spot (left 6.5%, top 38%) */
-.player-art {
-  position: absolute;
-  left: 6.5%;
-  top: 38%;
-  transform: translateY(-50%);
-  width: clamp(100px, 15.7cqw, 220px);
-  height: clamp(100px, 15.7cqw, 220px);
-  border-radius: clamp(18px, 2.57cqw, 36px);
-  border: clamp(3px, 0.43cqw, 6px) solid var(--dark);
-  overflow: hidden;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-}
-.player-art img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.player-art-fallback {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #191818;
-}
-/* track name + artist — the name-block's spot (top 53.4%, left-aligned) */
-.player-meta {
-  position: absolute;
-  top: 53.4%;
-  left: 0;
-  right: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: clamp(6px, 0.7cqw, 10px);
-  padding: 0 clamp(44px, 6cqw, 88px);
-  z-index: 1;
-}
-.player-title {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(18px, 2.2cqw, 30px);   /* much smaller than the 6cqw name */
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  /* line-height 1.1 + overflow hidden clipped descenders (g, y, p) —
-     the Fraunces glyphs dip below the line box. 1.25 gives them room,
-     and the padding-bottom keeps the ellipsis from eating the tail. */
-  line-height: 1.25;
-  padding-bottom: 0.08em;
-  color: var(--paper);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-.player-artist {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(9px, 0.9cqw, 12px);
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-  color: rgba(242, 242, 242, 0.55);
-}
-/* progress bar — under the meta, same left padding */
-.player-progress {
-  position: absolute;
-  top: 66%;
-  left: clamp(44px, 6cqw, 88px);
-  right: clamp(44px, 6cqw, 88px);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  z-index: 1;
-}
-.player-bar {
-  position: relative;
-  height: 3px;   /* same thinness as the day-slider track */
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.30);   /* day-slider track */
-  cursor: pointer;
-  touch-action: none;   /* let pointermove drive the drag, not scroll */
-}
-.player-bar-fill {
-  height: 100%;
-  border-radius: 2px;
-  background: #f2ede4;   /* off-white accent, not Spotify green */
-  transition: width 0.5s linear;
-}
-/* draggable thumb — day-slider thumb: white, 12px, soft shadow */
-.player-bar-thumb {
-  position: absolute;
-  top: 50%;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-  transform: translate(-50%, -50%);
-  opacity: 0;
-  transition: opacity 0.15s ease;
-  pointer-events: none;
-}
-.player-bar:hover .player-bar-thumb,
-.player-bar.dragging .player-bar-thumb {
-  opacity: 1;
-}
-.player-times {
-  display: flex;
-  justify-content: space-between;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(9px, 0.8cqw, 11px);
-  color: #5c5851;
-}
-/* controls — the transport cluster (shuffle · prev · play · next ·
-   repeat). Centered on the CARD's axis on desktop, where the band below
-   gives it the middle grid column; mobile positions it absolutely and
-   centers it under the progress line. */
-.player-controls {
-  display: flex;
-  align-items: center;
-  gap: clamp(10px, 1.2cqw, 16px);
-  z-index: 1;
-}
-.player-ctl {
-  width: clamp(34px, 3.4cqw, 46px);
-  height: clamp(34px, 3.4cqw, 46px);
-  border-radius: 50%;
-  border: 1px solid #282828;
-  background: #191818;
-  color: #f2ede4;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-.player-ctl:hover {
-  background: #282828;
-  border-color: #555555;
-}
-.player-ctl:active {
-  transform: scale(0.92);
-}
-.player-ctl-sm {
-  width: clamp(28px, 2.8cqw, 36px);
-  height: clamp(28px, 2.8cqw, 36px);
-  position: relative;   /* anchor for the repeat-one badge */
-}
-/* repeat-one badge — small circle with "1", outside the button's
-   top-right corner so the state is unmistakable */
-.player-repeat-badge {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  background: #f2ede4;
-  color: #151515;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 13px;
-  text-align: center;
-  pointer-events: none;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-}
-.player-ctl.is-on {
-  color: #151515;
-  background: #f2ede4;
-  border-color: #f2ede4;
-}
-.player-play {
-  width: clamp(44px, 4.4cqw, 58px);
-  height: clamp(44px, 4.4cqw, 58px);
-  background: #f2ede4;
-  border-color: #f2ede4;
-  color: #151515;
-}
-.player-play:hover {
-  background: #ffffff;
-  border-color: #ffffff;
-}
-/* volume — icon + slider, off-white accent. Absolute against the
-   card, at the controls row's right edge (desktop). */
-.player-vol {
-  position: absolute;
-  right: clamp(44px, 6cqw, 88px);
-  bottom: clamp(30px, 4cqw, 55px);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #8a857c;
-}
-.player-vol-slider {
-  width: clamp(50px, 6cqw, 80px);
-  height: 4px;
-  -webkit-appearance: none;
-  appearance: none;
-  background: #2e2d2b;
-  border-radius: 999px;
-  outline: none;
-  cursor: pointer;
-}
-.player-vol-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #f2ede4;
-  border: none;
-  cursor: pointer;
-}
-.player-vol-slider::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #f2ede4;
-  border: none;
-  cursor: pointer;
-}
-/* bottom-left: stage-mic lyrics pill — same bottom offset as the
-   transport controls (mirrored left), pill like the exit button */
-.player-side {
-  position: absolute;
-  left: clamp(44px, 6cqw, 88px);
-  bottom: clamp(30px, 4cqw, 55px);
-  z-index: 1;
-}
-.player-lyrics-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border: 1px solid #282828;
-  border-radius: 999px;
-  background: #191818;
-  color: #a6a6a6;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(11px, 1cqw, 13px);
-  font-weight: 500;
-  padding: clamp(7px, 0.8cqw, 10px) clamp(14px, 1.4cqw, 18px);
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-}
-.player-lyrics-btn:hover {
-  color: #f2ede4;
-  border-color: #555555;
-}
-.player-lyrics-btn:active {
-  transform: scale(0.95);
-}
-.player-lyrics-btn.is-on {
-  color: #151515;
-  background: #f2ede4;
-  border-color: #f2ede4;
-}
-/* browse modal — centered window, blur behind, click-outside closes */
-.player-browse-backdrop {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* blur below the search window — the player content behind goes
-     soft; the water banner stays crisp (blur only below 38%) */
-  background: rgba(21, 21, 21, 0.45);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  /* fade-in only — NO filter animation. Blurring a semi-transparent
-     dark layer smears the bright content behind into a white halo,
-     and animating backdrop-filter is a known Chrome white-flash
-     trigger. The blur stays static; only opacity moves. */
-  animation: browse-backdrop-in 0.3s cubic-bezier(0.22, 0.9, 0.3, 1) both;
-}
-@keyframes browse-backdrop-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-/* closing: the backdrop fades out in sync with the button's flight
-   home — the dark never pops off, it dissolves */
-.player-browse-backdrop.is-closing {
-  animation: browse-backdrop-out 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-@keyframes browse-backdrop-out {
-  to {
-    opacity: 0;
-  }
-}
-.player-browse {
-  width: min(560px, 78%);
-  max-height: 70%;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  background: #151515;
-  border: 1px solid #282828;
-  border-radius: 20px;
-  overflow: hidden;   /* nothing escapes the rounded rectangle — the
-                          fades clip to the modal's own shape */
-  padding: clamp(16px, 2cqw, 24px);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
-  /* MORPH: the window grows out of the search button's corner (top
-     right) — scale + blur-in from that origin reads as the button
-     morphing into the menu, not a pop from the center */
-  transform-origin: top right;
-  animation: player-pop 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-/* closing: the window shrinks back toward the search button's corner
-   while the button flies home — the two read as one motion. NO blur:
-   blurring off-white text on dark smears it into a white glow. */
-.player-browse.is-closing {
-  animation: player-pop-out 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-@keyframes player-pop-out {
-  to {
-    transform: scale(0.6);
-    opacity: 0;
-  }
-}
-@keyframes player-pop {
-  from {
-    transform: scale(0.6);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-.player-browse-search {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-/* the search icon INSIDE the tube — left side of the input */
-.player-browse-search-icon {
-  position: absolute;
-  left: clamp(14px, 1.5cqw, 18px);
-  color: #5c5851;
-  pointer-events: none;
-  z-index: 1;
-}
-.player-browse-search input {
-  flex: 1;
-  min-width: 0;
-  background: #191818;
-  border: 1px solid #282828;
-  border-radius: 999px;
-  color: #f2ede4;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(12px, 1.1cqw, 15px);
-  padding: clamp(8px, 0.9cqw, 11px) clamp(16px, 1.6cqw, 20px) clamp(8px, 0.9cqw, 11px) clamp(36px, 3.4cqw, 44px);
-  outline: none;
-  transition: border-color 0.15s ease;
-}
-.player-browse-search input::placeholder {
-  color: #5c5851;
-}
-.player-browse-search input:focus {
-  border-color: #f2ede4;
-}
-.player-browse-hint {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(10px, 0.9cqw, 12px);
-  color: #5c5851;
-}
-/* lyrics modal — karaoke view. Lyric lines in Fraunces (the
-   portfolio's serif), small UI in Inter. */
-.player-lyrics {
-  width: min(480px, 72%);
-  max-height: 72%;
-}
-.player-lyrics-head {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid #282828;
-}
-.player-lyrics-title {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(15px, 1.5cqw, 20px);
-  font-weight: 600;
-  color: #f2ede4;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.player-lyrics-artist {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(10px, 0.9cqw, 12px);
-  color: #5c5851;
-}
-.player-lyrics-stage {
-  position: relative;
-}
-.player-lyrics-body {
-  overflow-y: auto;
-  max-height: 42vh;
-  padding: 14px 0;
-  scroll-behavior: smooth;
-  /* no scrollbar — the white bar on the right is gone; scrolling
-     still works, it just doesn't paint a slider */
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.player-lyrics-body::-webkit-scrollbar {
-  display: none;
-}
-/* edge fades — gradient masks over the scroll area, same dark as the
-   modal so lines dissolve into the panel. Clipped by the modal's
-   overflow: hidden, so they always stay inside the rounded rectangle. */
-.player-lyrics-fade {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 40px;
-  pointer-events: none;
-  z-index: 2;
-  background: linear-gradient(to bottom, #151515 0%, rgba(21, 21, 21, 0.9) 45%, rgba(21, 21, 21, 0) 100%);
-  transition: opacity 0.35s ease;
-}
-.player-lyrics-fade-top {
-  top: 0;
-  opacity: 0;   /* off at the top — fades in only when content scrolls up */
-}
-.player-lyrics-fade-top.is-on {
-  opacity: 1;
-}
-.player-lyrics-fade-bottom {
-  bottom: 0;
-  background: linear-gradient(to top, #151515 0%, rgba(21, 21, 21, 0.9) 45%, rgba(21, 21, 21, 0) 100%);
-  opacity: 1;   /* always on — content always continues below */
-}
-.player-lyric-line {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(15px, 1.6cqw, 21px);
-  line-height: 1.5;
-  /* dimmed — reduced opacity instead of blur; the line being sung is
-     the only bright thing in the panel */
-  color: rgba(242, 237, 228, 0.35);
-  text-align: center;   /* centered — Spotify karaoke alignment */
-  padding: 6px 0;
-  transition: color 0.3s ease, transform 0.3s ease;
-}
-.player-lyric-line.is-active {
-  color: #f2ede4;   /* the highlighted line — bright off-white */
-  transform: scale(1.03);
-}
-.player-browse-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  overflow-y: auto;
-  max-height: 40vh;
-  padding-right: 4px;
-}
-.player-browse-list::-webkit-scrollbar {
-  width: 6px;
-}
-.player-browse-list::-webkit-scrollbar-thumb {
-  background: #2e2d2b;
-  border-radius: 999px;
-}
-.player-result {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: transparent;
-  border: none;
-  border-radius: 10px;
-  padding: 6px 8px;
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.15s ease;
-}
-.player-result:hover {
-  background: #282828;
-}
-.player-result img {
-  width: 34px;
-  height: 34px;
-  border-radius: 6px;
-  object-fit: cover;
-  flex: none;
-}
-.player-result-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  flex: 1;
-}
-.player-result-name {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(11px, 1cqw, 13px);
-  font-weight: 600;
-  color: #f2ede4;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.player-result-artist {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(9px, 0.8cqw, 11px);
-  color: #8a857c;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.player-result-play {
-  color: #f2ede4;
-  flex: none;
-}
-/* library tabs — liked / playlists / recent */
-.player-lib {
-  display: flex;
-  gap: 8px;
-}
-.player-lib-tab {
-  border: 1px solid #282828;
-  border-radius: 999px;
-  background: #191818;
-  color: #8a857c;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(9px, 0.85cqw, 12px);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: clamp(5px, 0.6cqw, 8px) clamp(12px, 1.2cqw, 16px);
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-}
-.player-lib-tab:hover {
-  color: #f2ede4;
-  border-color: #555555;
-}
-.player-lib-tab.is-on {
-  background: #f2ede4;
-  border-color: #f2ede4;
-  color: #151515;
-}
-/* load more — pages through the whole library (50 at a time) */
-.player-more {
-  border: 1px solid #282828;
-  border-radius: 999px;
-  background: #191818;
-  color: #8a857c;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(9px, 0.85cqw, 12px);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: clamp(5px, 0.6cqw, 8px) clamp(12px, 1.2cqw, 16px);
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
-}
-.player-more:hover {
-  color: #f2ede4;
-  border-color: #555555;
-}
-.player-wait,
-.player-error,
-.player-idle-text {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(11px, 1cqw, 14px);
-  color: #8a857c;
-}
-.player-idle {
-  position: absolute;
-  top: 38%;
-  left: 0;
-  right: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: clamp(10px, 1.2cqw, 16px);
-  transform: translateY(-50%);
-}
-.player-art-idle {
-  position: static;
-  transform: none;
-  width: clamp(80px, 10cqw, 120px);
-  height: clamp(80px, 10cqw, 120px);
-}
-.player-error {
-  position: absolute;
-  top: 45%;
-  left: 0;
-  right: 0;
-  text-align: center;
-  color: #e05c5c;
-  padding: 0 clamp(44px, 6cqw, 88px);
-}
-
-/* player mode: the card's normal content fades out while music plays.
-   The card's children run a progressive-blur animation with
-   fill-mode: both — the fill HOLDS opacity:1 forever, which beats the
-   opacity:0 rule (animations outrank normal declarations). The
-   animation must be killed too, or the text never hides. */
-.card.is-player .photo-tile,
-.card.is-player .home-socials,
-.card.is-player .card-actions,
-.card.is-player .content {
-  animation: none;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.4s ease;
-}
-
-/* ============ PHOTO TILE ============ */
-.photo-tile {
-  position: absolute;
-  left: 6.5%;
-  top: 38%;
-  transform: translateY(-50%);
-  width: clamp(100px, 15.7cqw, 220px);
-  height: clamp(100px, 15.7cqw, 220px);
-  border-radius: clamp(18px, 2.57cqw, 36px);
-  border: clamp(3px, 0.43cqw, 6px) solid var(--dark);
-  overflow: hidden;
-  background: var(--light);
-  z-index: 2;
-}
-
-.photo-tile img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-/* ============ CONTENT (below photo, aligned) ============ */
-.content {
-  position: absolute;
-  top: 53.4%;            /* 30% up, then 10% back down (9px ≈ 1.4%) */
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  padding: 0 6.5% 6.5%;   /* bottom mirrors the sides — the meta row lifts */
-  pointer-events: none;
-}
-
-.name-block {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: clamp(6px, 0.7cqw, 10px);
-}
-
-.name {
-  font-size: clamp(24px, 3.6cqw, 48px);   /* ~25% smaller again — heading scale, not hero */
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 0.95;
-  color: var(--paper);
-}
-
-.role {
-  font-size: clamp(11px, 1.14cqw, 16px);
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: rgba(242, 242, 242, 0.55);
-}
-
-.tagline {
-  margin-top: clamp(19px, 2.04cqw, 27px);   /* +10% down from 1.6cqw */
-  max-width: 46ch;
-  font-size: clamp(13px, 1.38cqw, 19px);    /* reduced ~15% from 1.63cqw */
-  line-height: 1.55;
-  color: rgba(242, 242, 242, 0.78);
-}
-/* desktop: the paragraph spans further right (46ch -> 62ch) so it fills
-   more of the card's width — the text block extends right, its left edge
-   stays put. Tablet/mobile are narrower than 62ch already, so untouched. */
-@media (min-width: 1401px) {
-  .tagline {
-    max-width: 62ch;
-  }
-}
-
-.meta-row {
-  margin-top: auto;
-  padding-top: clamp(18px, 2.2cqw, 30px);
-  display: flex;
-  gap: clamp(14px, 2cqw, 28px);
-  flex-wrap: wrap;
-}
-
-.meta {
-  font-size: clamp(10px, 0.93cqw, 13px);
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: rgba(242, 242, 242, 0.45);
-}
-
-/* ============ TABLET (narrow preview panes) ============ */
-@media (max-width: 900px) {
-  #root {
-    padding: 16px;
-  }
-}
-
-/* ============ MOBILE (stacked layout) ============ */
-@media (max-width: 1400px) {
-  #root {
-    /* top: the floating-controls zone (28 min + 28 pill + 16 gap), 80 = a
-       hair of air above the card. bottom (140): scroll room under the nav.
-       iOS Safari's bar minimizes WHILE you scroll, so a flick "bottoms
-       out" ~54px before the true end and the bar re-expands over whatever
-       is there; at the flick-bottom the nav's screen top = 842 - this
-       padding, so >=136 keeps the whole nav fully ABOVE the bar there.
-       (84 left the bar re-landing on the nav: "it's still the same".) */
-    padding: 80px 12px 140px;
-  }
-
-  .card {
-    display: flex;
-    flex-direction: column;
-    aspect-ratio: auto;
-    width: 100%;          /* unified with about/projects/contact (was 90% → narrower) */
-    border-radius: 24px;
-    /* Safari won't clip the GPU-composited WebGL canvas to border-radius;
-       clip-path forces the clipping group so the top corners stay round */
-    -webkit-clip-path: inset(0 round 24px);
-    clip-path: inset(0 round 24px);
-  }
-
-  .card-top {
-    position: relative;
-    inset: auto;
-    height: 180px;
-    flex: none;
-  }
-
-  .card-bottom {
-    /* absolute overlay: the dark section stretches to the card's bottom
-       edge even when the card grows with content (auto height) */
-    position: absolute;
-    top: 180px;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    border-radius: 0 0 24px 24px;
-  }
-
-  .koi-zone {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 180px;
-  }
-
-  .koi-zone {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 180px;
-  }
-
-  .koi-zone {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 180px;
-  }
-
-  .photo-tile {
-    width: 96px;
-    height: 96px;
-    top: 180px;
-    left: 5%;
-    border-width: 4px;
-    border-radius: 20px;
-  }
-
-  /* mobile: socials bottom right — same 5.1% spacing as the button,
-     mirrored — unified */
-  .home-socials {
-    top: auto;
-    right: 5.1%;
-    bottom: 3.6%;   /* same as the button — unified */
-  }
-
-  .home-social img {
-    width: 22px;
-    height: 22px;
-  }
-
-  /* mobile: the action stack bottom LEFT — work with me keeps its corner,
-     view resume sits above it (a row would run into the socials) */
-  .card-actions {
-    left: 3.6%;   /* 0.5% left of the 4.1% position */
-    right: auto;
-    bottom: 3.6%;   /* bottom gap = left gap — unified */
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;   /* clears the wwm hover ring above it */
-    touch-action: manipulation;   /* no 300ms tap delay */
-  }
-
-  .work-with-me {
-    padding: 7px 13px;
-    font-size: 13px;
-    gap: 8px;
-    touch-action: manipulation;   /* no 300ms tap delay */
-  }
-
-  .view-resume {
-    height: 40px;   /* matches the mobile pill (26px eyes + 14px padding) */
-    padding: 0 14px;
-    font-size: 12.5px;
-    gap: 6px;
-    touch-action: manipulation;
-  }
-
-  .view-resume svg {
-    width: 13px;
-    height: 13px;
-  }
-
-  .follow-eye {
-    width: 14px;
-    height: 26px;   /* same 1:1.92 ratio — scaled with the desktop eye */
-  }
-
-  .follow-glint {
-    width: 73%;
-    height: 34%;
-  }
-
-  .content {
-    position: static;
-    padding: 50px 5% 24px;   /* flows — card grows with content, never clips */
-    justify-content: flex-start;
-  }
-
-  .meta-row {
-    margin-top: 12px;        /* explicit — auto collapses in an auto-height card */
-    padding-top: 0;
-    margin-bottom: clamp(7px, 1.9vh, 15px);   /* 15% more down from 18px */
-  }
-
-  .name {
-    font-size: 36px;
-  }
-
-  .role {
-    font-size: 11px;
-  }
-
-  .tagline {
-    font-size: 13px;
-  }
-
-  .meta {
-    font-size: 10px;
-  }
-
-  .meta-row {
-    gap: 14px;
-  }
-}
-
-/* ============ FLAP CLOCK (bottom right, inside banner) ============ */
-.water-wrap .split-flap-text {
-  position: absolute;
-  right: 14px;
-  bottom: 12px;
-  z-index: 6;
-  pointer-events: none;
-  opacity: 0.94;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
-}
-
-/* ============ SPLIT FLAP TEXT (clock) ============ */
-.split-flap-text {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--split-flap-gap, 6px);
-  color: var(--split-flap-text-color, #f8fafc);
-  font-family: 'SFMono-Regular', 'Roboto Mono', 'Cascadia Code', 'Liberation Mono', Menlo, monospace;
-  font-size: var(--split-flap-font-size, 52px);
-  font-weight: 760;
-  line-height: 1;
-  letter-spacing: 0.035em;
-  white-space: pre;
-  user-select: none;
-  font-variant-numeric: tabular-nums;
-}
-.split-flap-text__tile {
-  position: relative;
-  width: 0.78em;
-  height: 1.08em;
-  overflow: hidden;
-  border-radius: var(--split-flap-radius, 8px);
-  background:
-    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.16), transparent 44%),
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--split-flap-tile-color, #111827) 82%, white),
-      var(--split-flap-tile-color, #111827)
-    );
-  box-shadow:
-    0 0.035em 0.08em rgba(255, 255, 255, 0.08) inset,
-    0 -0.05em 0.1em rgba(0, 0, 0, 0.38) inset,
-    0 0.16em 0.38em rgba(0, 0, 0, 0.28);
-  perspective: 520px;
-  transform-style: preserve-3d;
-  isolation: isolate;
-}
-.split-flap-text__tile::before {
-  content: '';
-  position: absolute;
-  z-index: 8;
-  top: calc(50% - 0.5px);
-  left: 0;
-  width: 100%;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.18) 18%,
-    rgba(0, 0, 0, 0.64) 50%,
-    rgba(255, 255, 255, 0.14) 82%,
-    transparent
-  );
-  box-shadow:
-    0 -1px 0 rgba(255, 255, 255, 0.08),
-    0 1px 0 rgba(0, 0, 0, 0.5);
-  pointer-events: none;
-}
-.split-flap-text__tile::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 9;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: inherit;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2) inset;
-  pointer-events: none;
-}
-.split-flap-text__half,
-.split-flap-text__flap {
-  position: absolute;
-  left: 0;
-  width: 100%;
-  height: 50%;
-  overflow: hidden;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 34%), var(--split-flap-tile-color, #111827);
-  backface-visibility: hidden;
-}
-.split-flap-text__half--top,
-.split-flap-text__flap--front {
-  top: 0;
-}
-.split-flap-text__half--bottom,
-.split-flap-text__flap--back {
-  bottom: 0;
-}
-.split-flap-text__half--bottom,
-.split-flap-text__flap--back {
-  background:
-    linear-gradient(0deg, rgba(255, 255, 255, 0.06), transparent 38%),
-    color-mix(in srgb, var(--split-flap-tile-color, #111827) 92%, black);
-}
-.split-flap-text__char {
-  position: absolute;
-  left: 0;
-  width: 100%;
-  height: 200%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--split-flap-text-color, #f8fafc);
-  text-shadow:
-    0 0.025em 0 rgba(255, 255, 255, 0.16),
-    0 0.09em 0.16em rgba(0, 0, 0, 0.42);
-}
-.split-flap-text__half--top .split-flap-text__char,
-.split-flap-text__flap--front .split-flap-text__char {
-  top: 0;
-}
-.split-flap-text__half--bottom .split-flap-text__char,
-.split-flap-text__flap--back .split-flap-text__char {
-  bottom: 0;
-}
-.split-flap-text__flap {
-  z-index: 6;
-  will-change: transform, filter;
-  transform-style: preserve-3d;
-}
-.split-flap-text__flap--front {
-  transform-origin: center bottom;
-  animation: split-flap-front var(--split-flap-flip-duration, 0.12s) cubic-bezier(0.23, 1, 0.32, 1) both;
-}
-.split-flap-text__flap--back {
-  transform-origin: center top;
-  transform: rotateX(90deg);
-  animation: split-flap-back var(--split-flap-flip-duration, 0.12s) cubic-bezier(0.23, 1, 0.32, 1) both;
-}
-@keyframes split-flap-front {
-  0% { transform: rotateX(0deg); filter: brightness(1.08); }
-  100% { transform: rotateX(-90deg); filter: brightness(0.52); }
-}
-@keyframes split-flap-back {
-  0%, 45% { transform: rotateX(90deg); filter: brightness(0.58); }
-  100% { transform: rotateX(0deg); filter: brightness(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .split-flap-text__flap { animation: none !important; }
-}
-
-
-
-
-
-/* ============ ABOUT PAGE ============
-   Solid dark (#151515 — the home pill's colour), NO gradients anywhere */
-.about-page {
-  width: min(1150px, 90%);
-  aspect-ratio: 1400 / 780;   /* IDENTICAL to the home card — same size,
-                                 predictable, never morphs */
-  border-radius: clamp(20px, 3.14cqw, 44px);
-  background: #151515;
-  box-shadow: 0 30px 80px rgba(25, 24, 24, 0.18);
-  padding: clamp(18px, 2.2cqw, 30px) clamp(44px, 6cqw, 88px) clamp(49px, 5.2cqw, 69px);   /* same as archive + contact */
-  display: flex;
-  flex-direction: column;
-  gap: clamp(12px, 1.3cqw, 18px);
-  color: #f2f2f2;
-  overflow: hidden;
-}
-.about-head {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(6px, 0.7cqw, 10px);
-  margin-top: clamp(0px, 0.6vw, 8px);   /* −21px: whole about block up 4% */
-}
-.about-kicker {
-  font-size: clamp(10px, 0.93cqw, 13px);
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: #a6a6a6;   /* slight dark white / grey */
-}
-.about-title {
-  font-size: clamp(30px, 5.2cqw, 72px);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.02;
-  color: #f2f2f2;
-}
-.about-bio {
-  max-width: 52ch;
-  font-size: clamp(11px, 1.05cqw, 14px);
-  line-height: 1.45;
-  color: rgba(242, 242, 242, 0.78);
-}
-.about-stack {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(8px, 0.9cqw, 14px);
-  margin-top: clamp(4px, 0.5cqw, 8px);
-  border-top: 1px solid #282828;          /* divider line above the label */
-  padding-top: clamp(8px, 0.9cqw, 12px);
-}
-.stack-label {
-  font-size: clamp(9px, 0.86cqw, 12px);
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: #a6a6a6;
-}
-.about-tools {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: clamp(8px, 0.9cqw, 14px);
-}
-.tool-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(5px, 0.6cqw, 9px);
-}
-.tool-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: clamp(28px, 3.2cqw, 44px);
-  height: clamp(28px, 3.2cqw, 44px);
-  background: #191818;
-  border: 1px solid #282828;
-  border-radius: 12px;
-}
-.tool-icon img {
-  width: clamp(15px, 1.7cqw, 24px);
-  height: clamp(15px, 1.7cqw, 24px);
-  object-fit: contain;
-  filter: brightness(0) invert(1);   /* map any brand color → pure white */
-}
-.tool-name {
-  font-size: clamp(8px, 0.8cqw, 11px);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #ffffff;
-  white-space: nowrap;
-}
-.lang-stack {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(8px, 0.9cqw, 14px);   /* same gap as the app stack label → icons */
-  border-top: 1px solid #282828;   /* line above the language stack */
-  padding-top: clamp(8px, 0.9cqw, 12px);
-}
-.lang-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: clamp(6px, 0.7cqw, 10px);
-}
-.lang-btn {
-  background: #191818;
-  border: 1px solid #282828;
-  border-radius: 999px;
-  color: #ffffff;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(9px, 0.86cqw, 12px);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: clamp(5px, 0.6cqw, 8px) clamp(12px, 1.3cqw, 18px);
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.lang-btn:hover {
-  background: #282828;
-  color: #ffffff;
-}
-.about-stats {
-  display: flex;
-  gap: clamp(20px, 3.2cqw, 44px);
-  margin-top: clamp(6px, 0.7cqw, 10px);
-  padding-top: clamp(8px, 0.9cqw, 12px);
-  border-top: 1px solid #282828;
-}
-.stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.stat-num {
-  font-size: clamp(16px, 1.9cqw, 26px);
-  font-weight: 700;
-  color: #f2f2f2;
-}
-  border: 2px solid transparent;
-  background-clip: content-box;
-  border-radius: 999px;
-}
-.stat-label {
-  font-size: clamp(9px, 0.86cqw, 12px);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgba(242, 242, 242, 0.45);
-}
-
-/* ============ ARCHIVE PAGE ============
-   Same dark rectangle — solid #151515, NO gradients */
-.projects-page {
-  width: min(1150px, 90%);
-  aspect-ratio: 1400 / 780;
-  border-radius: clamp(20px, 3.14cqw, 44px);
-  background: #151515;
-  box-shadow: 0 30px 80px rgba(25, 24, 24, 0.18);
-  padding: clamp(18px, 2.2cqw, 30px) clamp(44px, 6cqw, 88px) clamp(49px, 5.2cqw, 69px);
-  display: flex;
-  flex-direction: column;
-  gap: clamp(12px, 1.3cqw, 18px);
-  color: #f2f2f2;
-  overflow: hidden;
-}
-.projects-list {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(6px, 0.7cqw, 10px);
-  /* top-aligned: the list flows under the bio like about/contact. It was
-     bottom-anchored when it held five toasts; with the projects it reads
-     better as content-from-the-top, negative space below. */
-  margin-top: 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #555555 transparent;
-  padding-right: 4px;
-}
-.projects-list::-webkit-scrollbar {
-  width: 8px;
-}
-.projects-list::-webkit-scrollbar-track {
-  background: transparent;
-}
-.projects-list::-webkit-scrollbar-thumb {
-  background: #555555;
-  border: 2px solid transparent;
-  background-clip: content-box;
-  border-radius: 999px;
-}
-.projects-card {
-  display: flex;
-  align-items: center;
-  gap: clamp(8px, 0.9cqw, 14px);
-  background: #191818;
-  border: 1px solid #282828;
-  border-radius: 14px;
-  padding: clamp(7px, 0.8cqw, 12px) clamp(10px, 1.1cqw, 16px);
-  transition: border-color 0.15s ease;
-}
-.projects-card:hover {
-  border-color: #555555;
-}
-.projects-pfp {
-  display: block;
-  width: clamp(34px, 3.6cqw, 50px);
-  height: clamp(34px, 3.6cqw, 50px);
-  border-radius: 50%;
-  flex: none;
-  overflow: hidden;
-  line-height: 0;
-}
-/* the live character: the SVG scales to the holder, nothing else leaks */
-.projects-pfp #stage {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-.projects-body {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-.projects-author {
-  font-size: clamp(10px, 1cqw, 14px);
-  font-weight: 700;
-  color: #ffffff;
-}
-.projects-tag {
-  font-size: clamp(8px, 0.8cqw, 11px);
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #a6a6a6;
-}
-.projects-desc {
-  font-size: clamp(9px, 0.86cqw, 12px);
-  line-height: 1.35;
-  color: rgba(242, 242, 242, 0.6);
-  margin-top: 1px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.projects-links {
-  display: inline-flex;
-  align-items: center;
-  gap: clamp(6px, 0.6cqw, 9px);
-  flex: none;
-  margin-left: auto;
-}
-.projects-arrow {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: clamp(30px, 3cqw, 42px);
-  height: clamp(30px, 3cqw, 42px);
-  border: 1px solid #282828;
-  border-radius: 50%;
-  color: #ffffff;
-  flex: none;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-.projects-arrow:hover {
-  background: #282828;
-  border-color: #555555;
-}
-.projects-glyph {
-  width: clamp(15px, 1.5cqw, 20px);
-  height: clamp(15px, 1.5cqw, 20px);
-  opacity: 0.92;
-}
-
-/* ============ CONTACT PAGE ============
-   Same dark rectangle as about — solid #151515, NO gradients */
-.contact-page {
-  width: min(1150px, 90%);
-  aspect-ratio: 1400 / 780;
-  border-radius: clamp(20px, 3.14cqw, 44px);
-  background: #151515;
-  box-shadow: 0 30px 80px rgba(25, 24, 24, 0.18);
-  padding: clamp(18px, 2.2cqw, 30px) clamp(44px, 6cqw, 88px) clamp(49px, 5.2cqw, 69px);   /* same as about */
-  display: flex;
-  flex-direction: column;
-  gap: clamp(12px, 1.3cqw, 18px);
-  color: #f2f2f2;
-  overflow: hidden;
-}
-.contact-head {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: clamp(6px, 0.7cqw, 10px);
-  margin-top: clamp(0px, 0.6vw, 8px);   /* same as about-head */
-}
-.contact-head-text {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(6px, 0.7cqw, 10px);
-}
-.dm-x-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  text-decoration: none;
-  margin-top: clamp(6px, 0.7cqw, 10px);   /* nudge the X logo down */
-  transition: opacity 0.15s ease;
-}
-.dm-x-btn img {
-  width: clamp(18px, 1.7cqw, 24px);
-  height: clamp(18px, 1.7cqw, 24px);
-}
-.dm-x-btn:hover {
-  opacity: 0.7;
-}
-.contact-page .about-title {
-  font-size: clamp(27px, 4.68cqw, 65px);   /* 10% smaller than the base title */
-}
-.contact-form {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(10px, 1.1cqw, 16px);
-}
-.contact-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: clamp(10px, 1.1cqw, 16px);
-}
-.contact-field {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(5px, 0.6cqw, 9px);
-}
-.contact-label {
-  font-size: clamp(9px, 0.86cqw, 12px);
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: #a6a6a6;
-}
-.contact-field input,
-.contact-field textarea {
-  background: #191818;
-  border: 1px solid #282828;
-  border-radius: 14px;
-  color: #f2f2f2;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(12px, 1.15cqw, 16px);
-  padding: clamp(10px, 1.1cqw, 16px) clamp(12px, 1.3cqw, 18px);
-  outline: none;
-  transition: border-color 0.15s ease;
-}
-.contact-field input::placeholder,
-.contact-field textarea::placeholder {
-  color: rgba(242, 242, 242, 0.35);
-}
-.contact-field input:focus,
-.contact-field textarea:focus {
-  border-color: #a6a6a6;
-}
-.contact-field textarea {
-  resize: none;
-  scrollbar-width: thin;                       /* Firefox: thin dark scrollbar */
-  scrollbar-color: #555555 transparent;
-}
-/* The wrapper owns the pill: border + radius + clip, so the stroke is
-   never cut off by the rounded corners */
-.contact-textarea-wrap {
-  border-radius: 14px;
-  overflow: hidden;
-  border: 1px solid #282828;
-  background: #191818;
-  padding-bottom: 16px;   /* the scrollbar track ends above the border's
-                             corner curve — the stroke stays continuous */
-  transition: border-color 0.15s ease;
-}
-.contact-textarea-wrap:focus-within {
-  border-color: #a6a6a6;
-}
-.contact-textarea-wrap textarea {
-  border: none;                                /* wrapper owns the border */
-  background: transparent;
-  border-radius: 0;                            /* wrapper owns the radius */
-  width: 100%;                                 /* stretch to the wrapper */
-  display: block;
-}
-/* WebKit/Blink: custom scrollbar inside the rounded rectangle */
-.contact-textarea-wrap textarea::-webkit-scrollbar {
-  width: 8px;
-}
-.contact-textarea-wrap textarea::-webkit-scrollbar-track {
-  background: transparent;
-}
-.contact-textarea-wrap textarea::-webkit-scrollbar-thumb {
-  background: #555555;                          /* lighter — visible on #191818 */
-  border: 2px solid transparent;                /* insets the pill inside the box */
-  background-clip: content-box;
-  border-radius: 999px;
-}
-.contact-textarea-wrap textarea::-webkit-scrollbar-thumb:hover {
-  background: #6a6a6a;
-  border: 2px solid transparent;
-  background-clip: content-box;
-}
-/* the corner where the scrollbar meets the bottom edge must not paint
-   over the wrapper's border */
-.contact-textarea-wrap textarea::-webkit-scrollbar-corner {
-  background: transparent;
-}
-.contact-send {
-  align-self: flex-start;
-  background: #191818;
-  border: 1px solid #282828;
-  border-radius: 999px;
-  color: #ffffff;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(10px, 0.93cqw, 13px);
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  padding: clamp(8px, 0.9cqw, 12px) clamp(18px, 2cqw, 28px);
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-.contact-send:hover {
-  background: #282828;
-}
-.contact-foot {
-  display: flex;
-  gap: clamp(14px, 2cqw, 28px);
-  flex-wrap: wrap;
-  border-top: 1px solid #282828;
-  padding-top: clamp(10px, 1.1cqw, 16px);
-}
-
-/* ============ PROGRESSIVE BLUR REVEAL ============
-   Only the CONTENT inside each card blurs in — a smooth top-to-bottom
-   wave. The rectangle itself never blurs on page switches. */
-@keyframes progressive-blur {
-  0% {
-    filter: blur(12px);
-    opacity: 0.25;
-  }
-  100% {
-    filter: blur(0);
-    opacity: 1;
-  }
-}
-
-/* the nav blurs in once on first load (it never remounts, so this only
-   plays on visit) */
-.page > .nav-bar {
-  animation: progressive-blur 1s cubic-bezier(0.22, 0.9, 0.3, 1) 0.2s both;
-}
-
-/* home: the card's layers cascade top-to-bottom (water → photo → text) */
-.card > * {
-  animation: progressive-blur 1.1s cubic-bezier(0.22, 0.9, 0.3, 1) both;
-}
-.card > *:nth-child(1) { animation-delay: 0.02s; }
-.card > *:nth-child(2) { animation-delay: 0.1s; }
-.card > *:nth-child(3) { animation-delay: 0.18s; }
-.card > *:nth-child(4) { animation-delay: 0.26s; }
-.card > *:nth-child(5) { animation-delay: 0.34s; }
-
-/* about: each section cascades top to bottom */
-.about-page > * {
-  animation: progressive-blur 1.1s cubic-bezier(0.22, 0.9, 0.3, 1) both;
-}
-.about-page > *:nth-child(1) { animation-delay: 0.02s; }
-.about-page > *:nth-child(2) { animation-delay: 0.1s; }
-.about-page > *:nth-child(3) { animation-delay: 0.18s; }
-.about-page > *:nth-child(4) { animation-delay: 0.26s; }
-.about-page > *:nth-child(5) { animation-delay: 0.34s; }
-.about-page > *:nth-child(6) { animation-delay: 0.42s; }
-
-/* contact: same top-to-bottom cascade */
-.contact-page > * {
-  animation: progressive-blur 1.1s cubic-bezier(0.22, 0.9, 0.3, 1) both;
-}
-.contact-page > *:nth-child(1) { animation-delay: 0.02s; }
-.contact-page > *:nth-child(2) { animation-delay: 0.1s; }
-.contact-page > *:nth-child(3) { animation-delay: 0.18s; }
-
-/* projects: same top-to-bottom cascade */
-.projects-page > * {
-  animation: progressive-blur 1.1s cubic-bezier(0.22, 0.9, 0.3, 1) both;
-}
-.projects-page > *:nth-child(1) { animation-delay: 0.02s; }
-.projects-page > *:nth-child(2) { animation-delay: 0.1s; }
-.projects-page > *:nth-child(3) { animation-delay: 0.18s; }
-
-/* components: same top-to-bottom cascade (head → bio → cards).
-   The GRID itself never animates filter — a filter on the grid (even
-   transient, mid-animation) makes it the containing block for the
-   morphing card, so the morph's top/left resolve against the grid
-   instead of the page ("goes down then comes back up" + left/right
-   jumps when clicked during the reveal). The cards blur in instead —
-   a card's own filter doesn't affect its containing block. */
-.components-page > .about-head,
-.components-page > .about-bio,
-.notfound-page > * {
-  animation: progressive-blur 1.1s cubic-bezier(0.22, 0.9, 0.3, 1) backwards;
-}
-.components-page > .about-head { animation-delay: 0.02s; }
-.components-page > .about-bio { animation-delay: 0.1s; }
-.components-page .about-title { animation-delay: 0.02s; }
-.notfound-page > *:nth-child(1) { animation-delay: 0.02s; }
-.notfound-page > *:nth-child(2) { animation-delay: 0.08s; }
-.notfound-page > *:nth-child(3) { animation-delay: 0.16s; }
-.notfound-page > *:nth-child(4) { animation-delay: 0.24s; }
-.notfound-page > *:nth-child(5) { animation-delay: 0.32s; }
-.notfound-page > *:nth-child(6) { animation-delay: 0.4s; }
-.components-grid .component-card {
-  animation: progressive-blur 1.1s cubic-bezier(0.22, 0.9, 0.3, 1) backwards;
-}
-.components-grid .component-card:nth-child(1) { animation-delay: 0.18s; }
-.components-grid .component-card:nth-child(2) { animation-delay: 0.26s; }
-.components-grid .component-card:nth-child(3) { animation-delay: 0.34s; }
-.components-grid .component-card:nth-child(4) { animation-delay: 0.42s; }
-
-/* home stays mounted but hidden when another page is active — it blurs
-   out smoothly instead of vanishing */
-.home-slot {
-  display: contents;
-}
-.home-slot.is-hidden .card {
-  filter: blur(14px);
-  opacity: 0;
-  pointer-events: none;
-  transition: filter 0.5s ease, opacity 0.5s ease;
-}
-.home-slot:not(.is-hidden) .card {
-  filter: blur(0);
-  opacity: 1;
-  transition: filter 0.5s ease, opacity 0.5s ease;
-}
-
-/* the day-cycle slider blurs out when leaving home, blurs back in on
-   return — it never just disappears */
-.day-slider {
-  transition: filter 0.5s ease, opacity 0.5s ease;
-}
-.day-slider.is-blurred {
-  filter: blur(10px);
-  opacity: 0;
-  pointer-events: none;
-}
-
-/* iOS Safari used to snap the blur-out because the style re-render landed
-   in the same commit as the class change — that race is fixed in Water.jsx
-   (memoized pill position), so mobile now blurs exactly like desktop:
-   blur(10px) + opacity 0, no movement. */
-@media (max-width: 1400px) {
-  .day-slider {
-    /* left padding matches the LIVE button's vertical padding (4px) */
-    padding: 4px 9px 4px 4px;
-    gap: 6px;
-    transition: opacity 0.5s ease, filter 0.5s ease;
-  }
-  .day-slider .day-live {
-    font-size: 10px;
-    padding: 4px 11px;
-  }
-  .day-slider input[type='range'] {
-    width: 128px;   /* smaller track on mobile */
-  }
-  .day-slider input[type='range']::-webkit-slider-thumb,
-  .day-slider input[type='range']::-moz-range-thumb {
-    width: 10px;
-    height: 10px;
-  }
-  .day-slider .day-label {
-    width: 12px;
-    height: 12px;
-  }
-  .day-slider.is-blurred {
-    transform: none;   /* no lift — pure blur + fade, same as desktop */
-  }
-}
-
-/* when another page is active, it overlays the home card's slot instead
-   of stacking below it — the layout never shifts, the nav stays put */
-@media (min-width: 1401px) {
-  .about-page,
-  .contact-page,
-  .projects-page,
-  .components-page,
-  .notfound-page {
-    position: absolute;
-    top: 0;
-    left: 50%;
-    transform: translateX(-50%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .page > .nav-bar,
-  .card > *,
-  .about-page > *,
-  .contact-page > *,
-  .projects-page > *,
-  .home-slot .card,
-  .day-slider {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
-/* ============ BOTTOM NAV BAR (selection indicator slides over icons) ============ */
-.nav-bar {
-  position: relative;
-  margin-top: 22px;
-  width: min(510px, 90%);   /* scaled with the card (620 × 1150/1400) */
-  height: 76px;
-  border-radius: 26px;   /* outer rectangle: 26px */
-  background: #151515;
-  /* no border — the glint must cover the full height edge to edge, and
-     overflow:hidden clips at the padding box, so any border would show
-     as a dark ring around the glint */
-  box-shadow: 0 14px 17.6px rgba(0, 0, 0, 0.14);
-  overflow: hidden;
-}
-.nav-items {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  padding: 0 6px;   /* matches the glint's 6px inset — columns align 1:1 */
-}
+  line-height: 22px;
+  transition: width 0.42s var(--out);
+}
+.brand { position: relative; display: flex; align-items: center; height: 40px; padding: 0 4px 0 8px; gap: 8px; margin-bottom: 8px; flex: none; }
+.brand-bob { flex: none; width: 24px; height: 24px; display: grid; transition: opacity 0.2s; }
+.brand-bob svg { width: 24px; height: 24px; display: block; }
+.brand-name { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.brand code { font: 400 10px/16px var(--mono); padding: 0 5px; border-radius: 5px; background: var(--text); color: var(--bg); }
+.fold-side { position: absolute; right: 4px; top: 6px; }
+:is(.brand-name, .brand code, .nav-item-label, .turns) { white-space: nowrap; }
+:is(.brand-name, .brand code, .nav-item-label, .turns, .side-foot) { transition: opacity 0.25s var(--ease), visibility 0.25s; }
+
+.nav-bar { position: relative; display: flex; flex-direction: column; gap: 2px; flex: none; border-radius: 12px; }
 .nav-item {
-  flex: 1;
-  position: relative;   /* glint anchors to the item itself */
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  background: none;
-  border: none;
-  color: rgba(255, 255, 255, 0.65);
-  cursor: pointer;
-  padding: 6px 0;
-  transition: color 0.2s ease;
-  z-index: 2;
+  position: relative; z-index: 2;
+  display: flex; align-items: center; gap: 11px;
+  height: 38px; padding: 0 11px;
+  border-radius: 12px;
+  overflow: hidden;
+  color: var(--text-2);
+  white-space: nowrap;
+  transition: color 0.2s, transform 0.2s var(--spring);
 }
-.nav-item:hover {
-  color: #ffffff;
-}
-.nav-item-label {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.10em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.5);
-  transition: color 0.2s ease;
-}
-.nav-item:hover .nav-item-label {
-  color: rgba(255, 255, 255, 0.85);
-}
-/* the glossy indicator — a SINGLE element that slides over the active
-   item; position is measured from real layout, transition animates it */
-/* the glint and its hover-preview twin share ONE ruleset, so the preview
-   can never drift from the real thing on any breakpoint */
-.nav-glint,
-.nav-ghost {
-  position: absolute;
-  top: 8px;              /* spaced from the bar's top edge — matches the
-                            left side's visual gap (3px inset + 6px padding) */
-  bottom: 8px;           /* same at the bottom */
-  border-radius: 20px;   /* the button: 20px */
-  /* Figma 1:5 — radial sheen, 85% opacity, ellipse anchored bottom-right */
-  background:
-    radial-gradient(ellipse 150% 260% at 63% 100%,
-      rgba(126, 126, 126, 0.85) 0%,
-      rgba(164, 164, 164, 0.85) 50%,
-      rgba(201, 201, 201, 0.85) 100%);
-  box-shadow: inset 0 0 8.1px 5px rgba(255, 255, 255, 0.25);
-  pointer-events: none;
-}
+.nav-item.is-active { color: var(--text); }
+.nav-item:active { transform: scale(0.97); }
+.nav-glint, .nav-ghost { position: absolute; left: 0; top: 0; border-radius: 12px; pointer-events: none; }
 .nav-glint {
   z-index: 1;
-  transition: left 0.15s cubic-bezier(0.25, 0.8, 0.3, 1), width 0.15s cubic-bezier(0.25, 0.8, 0.3, 1);
+  background: linear-gradient(180deg, #4b4d52, #3a3b3f);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 -1px 0 rgb(0 0 0 / 0.2), 0 1px 3px rgb(0 0 0 / 0.3);
+  transition: left 0.42s var(--out), top 0.42s var(--out), width 0.42s var(--out), height 0.42s var(--out), opacity 0.2s;
 }
-.nav-item.is-active .nav-glint {
-  opacity: 1;
-  transform: scale(1);
-}
-/* the chosen item: the icon and label lift with the pill — the glint owns
-   the whole item, not just the background */
-.nav-item.is-active {
-  color: #ffffff;
-}
-.nav-item.is-active .nav-item-label {
-  color: rgba(255, 255, 255, 0.92);
-}
+.nav-ghost { background: rgb(255 255 255 / 0.09); opacity: 0; transition: left 0.34s var(--out), top 0.34s var(--out), width 0.34s var(--out), height 0.34s var(--out), opacity 0.25s; }
+.nav-ghost.is-on { opacity: 1; }
 
-/* hover preview: the same lift, held back — matches the ghost pill's
-   low opacity so the preview reads as one dimmed unit */
-.nav-item.is-preview {
-  color: rgba(255, 255, 255, 0.82);
-}
-.nav-item.is-preview .nav-item-label {
-  color: rgba(255, 255, 255, 0.64);
-}
+.turns { flex: 1; min-height: 0; margin-top: 14px; overflow: hidden auto; scrollbar-width: none; }
+.turns > * { width: 228px; }
+.turns h2 { font-size: 13px; font-weight: 400; color: var(--caption); padding: 4px 12px; }
+.turns p { padding: 2px 12px; font-size: 13px; line-height: 20px; color: var(--caption); }
+.turns li button { width: 100%; height: 34px; padding: 0 12px; border-radius: 10px; text-align: left; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turns li:last-child button { color: var(--text); }
+.turns li { animation: seat 0.34s var(--out) backwards, rise 0.34s var(--out) backwards; }
+.side-foot { flex: none; width: 228px; padding: 8px 12px; border-radius: 10px; font-size: 12px; line-height: 17px; text-align: left; white-space: normal; color: var(--caption); }
 
-/* hover preview — the glint's twin pill, held at low opacity under the item
-   the pointer is over: shows where a click will land before you commit.
-   Same slide timing as the glint so the motion reads as one system. */
-.nav-ghost {
-  z-index: 0;   /* under the glint (z-index 1) and the icons (z-index 2) */
-  opacity: 0;
-  transition: left 0.15s cubic-bezier(0.25, 0.8, 0.3, 1),
-              width 0.15s cubic-bezier(0.25, 0.8, 0.3, 1),
-              opacity 0.18s ease;
-}
-.nav-ghost.is-on { opacity: 0.35; }
+.is-folded .side { width: 56px; }
+.is-folded :is(.brand-name, .brand code, .nav-item-label, .turns, .side-foot) { opacity: 0; visibility: hidden; }
+.is-folded .fold-side { right: auto; left: 2px; top: 2px; width: 36px; height: 36px; opacity: 0; }
+.is-folded .brand:hover .brand-bob, .is-folded .brand:has(.fold-side:focus-visible) .brand-bob { opacity: 0; }
+.is-folded .brand:hover .fold-side, .is-folded .fold-side:focus-visible { opacity: 1; }
 
-/* ============ ABOUT PAGE — MOBILE ============ */
-@media (max-width: 1400px) {
-  .about-page {
-    width: 100%;
-    aspect-ratio: auto;
-    height: auto;
-    border-radius: 24px;
-    padding: 20px 18px 22px;
-    gap: 12px;
-  }
-  .about-head {
-    margin-top: 0;
-  }
-  .about-title {
-    font-size: 24px;
-  }
-  .about-bio {
-    font-size: 12px;
-    margin: 0;
-  }
-  .about-stack {
-    gap: 8px;   /* tighter — frees bottom space */
-  }
-  .about-stack h3,
-  .lang-stack h3 {
-    font-size: 11px;
-  }
-  .about-tools {
-    grid-template-columns: repeat(4, 1fr);   /* 7 tool tiles wrap 4+3 */
-    gap: 5px;
-  }
-  .tool-icon {
-    width: 28px;
-    height: 28px;
-  }
-  .tool-tile {
-    gap: 3px;
-  }
-  .tool-tile span:last-child {
-    font-size: 8px;
-  }
-  .lang-buttons {
-    gap: 4px;
-  }
-  .lang-btn {
-    font-size: 8.5px;
-    padding: 3px 8px;
-  }
-  .lang-stack {
-    gap: 8px;   /* matches the app stack's mobile gap */
-    padding-top: 6px;
-  }
-  .about-stats {
-    display: none;   /* stats row was removed from content; keep hidden on mobile too */
-  }
-}
+.is-drawing .thread { visibility: hidden; }
 
-/* ============ PROJECTS PAGE — MOBILE ============ */
-@media (max-width: 1400px) {
-  .projects-page {
-    width: 100%;
-    aspect-ratio: auto;
-    border-radius: 24px;
-    padding: 20px 18px 22px;   /* identical to about/contact — predictable switching */
-    gap: 12px;
-  }
-  .projects-head {
-    margin-top: 0;
-  }
-  .projects-list {
-    margin-top: 0;
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow: visible;             /* no scrollbar — toasts are compact enough to fit */
-    max-height: none;
-    gap: 4px;
-  }
-  .projects-card {
-    padding: 10px;
-    gap: 8px;
-    border-radius: 12px;
-    align-items: flex-start;
-  }
-  .projects-links {
-    gap: 5px;
-    margin-top: 2px;
-  }
-  .projects-pfp {
-    width: 26px;
-    height: 26px;
-  }
-  .projects-author {
-    font-size: 12px;
-  }
-  .projects-tag {
-    font-size: 8px;
-  }
-  .projects-desc {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    font-size: 9px;
-    line-height: 1.3;
-    margin-top: 0;
-  }
-}
-
-/* ============ CONTACT PAGE — MOBILE ============ */
-@media (max-width: 1400px) {
-  .contact-page {
-    width: 100%;
-    aspect-ratio: auto;
-    height: auto;
-    border-radius: 24px;
-    padding: 20px 18px 22px;
-    gap: 12px;
-  }
-  .contact-head {
-    margin-top: 0;
-    flex-direction: column;   /* X logo drops below the title */
-    align-items: flex-start;
-  }
-  /* the desktop 10%-smaller title (clamp 27–65px) overrides the
-     mobile 24px — force it back to the unified mobile size */
-  .contact-page .about-title {
-    font-size: 24px;
-  }
-  .dm-x-btn {
-    margin-top: 0;
-  }
-  .contact-row {
-    grid-template-columns: 1fr;   /* name + email stack */
-    gap: 12px;
-  }
-  .contact-form {
-    gap: 12px;
-  }
-}
-
-/* ============ HOME SLOT — MOBILE ============
-   On mobile the pages flow normally (no overlay), so the hidden home
-   card must collapse — otherwise it leaves a big empty gap above the
-   page. The slider survives: it's portal'd to <body>. */
-@media (max-width: 1400px) {
-  .home-slot.is-hidden .card {
-    display: none;
-  }
-}
-
-/* ============ UNIFIED RECTANGLE — MOBILE ============
-   All five pages share the SAME rectangle on mobile, like desktop:
-   fixed height, content top-aligned, negative space below. */
-@media (max-width: 1400px) {
-  .card,
-  .about-page,
-  .projects-page,
-  .contact-page,
-  .notfound-page,
-  .components-page {
-    /* hard unified height: the card is FIXED, same value for all pages.
-       svh = height with the browser chrome VISIBLE (real phone). The
-       reserved 244px = 80 top zone + 16 nav gap + 64 nav + 84 bottom.
-       The FLOOR (548px): the redesigned home stack (name block + resume
-       under the clock + paragraph + the pinned bottom buttons) needs
-       ~541px; below the floor the page scrolls a little instead of
-       colliding. 548 also keeps the nav fully ABOVE Safari's glass on a
-       15 Pro: nav bottom = 220 + card <= 768 (the glass top ~770.5).
-       The components page rides the same height: its 4-card strip is a
-       scrollport (see the mobile grid rule) so it can't clip. */
-    height: clamp(548px, calc(100svh - 244px), 680px);
-    overflow: hidden;
-  }
-  /* the grid must NOT scroll or mask — a mask would fade the expanded
-     card during the morph (the "doesn't fully morph" bug) and a
-     scrollbar would show always. Cards are sized to fit. */
-}
-
-/* ============ NAV BAR — MOBILE ============ */
-@media (max-width: 1400px) {
-  .nav-bar {
-    width: 100%;
-    height: 64px;
-    /* The nav must sit ENTIRELY below Safari's glass. Measured chrome
-       (15 Pro): glass spans 770.5 -> rim at ~818; screen fold at 852.
-       The bar + card + nav don't fit above the glass (60 + 650 + 64 =
-       774 > 770.5), so the resolution is: the glass contains ONLY the
-       card's blank bottom edge and cream; the nav top edge docks at the
-       rim (navTop = 790 + gap, gap >= 27) and the icon row lands 832-852
-       with its ink fully visible; the text labels sit below the fold and
-       slide in on the first scroll. Earlier tries: gap 10/14 left the
-       nav's top edge + a 15px sliver showing through the glass ("its not
-       fixed"); 50 read as detached ("spaced a lot"); 16 sliced labels. */
-    margin-top: 27px;
-  }
-  .nav-item {
-    gap: 3px;
-    padding: 4px 0;
-  }
-  .nav-item svg {
-    width: 20px;
-    height: 20px;
-  }
-  .nav-item-label {
-    font-size: 8px;
-  }
-  .nav-glint,
-  .nav-ghost {
-    top: 6px;
-    bottom: 6px;
-    border-radius: 18px;
-  }
-}
-
-/* ============ COMPONENTS PAGE ============
-   Same dark rectangle as about/projects/contact — solid #151515, NO gradients.
-   Each component lives in a smaller rectangle card. */
-.components-page {
-  --page-radius: clamp(20px, 3.14cqw, 44px);   /* shared with the expanded card */
-  width: min(1150px, 90%);
-  aspect-ratio: 1400 / 780;
-  border-radius: var(--page-radius);
-  background: #151515;
-  box-shadow: 0 30px 80px rgba(25, 24, 24, 0.18);
-  padding: clamp(18px, 2.2cqw, 30px) clamp(44px, 6cqw, 88px) clamp(49px, 5.2cqw, 69px);
-  display: flex;
-  flex-direction: column;
-  gap: clamp(12px, 1.3cqw, 18px);
-  color: #f2f2f2;
-  overflow: hidden;
-  /* NOTE: no position here — the desktop overlay rule (min-width:641px)
-     sets position:absolute, and this base rule comes later in the file,
-     so a position here would override the overlay and break the layout.
-     Mobile gets position:relative in its own media block. */
-}
-
-/* NOT used: the white-veil experiment (black-band cover) was reverted
-   — it made the close look white/blurred and broke the smooth morph. */
-
-.components-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: clamp(14px, 1.6cqw, 22px);
-  flex: 1 1 auto;
-  min-height: 0;
-  /* align-content: start — when a card goes absolute for the morph, the
-     default stretch would pull the sibling's row to fill the vacated
-     space (water card 158px → 332px), then animate it back on close —
-     the "button goes down a bit" shift. Content-sized rows = the
-     sibling never moves. */
-  align-content: start;
-  /* NOT position:relative — the page is the morphing card's containing
-     block, so the absolute card's top/left resolve against the page */
-}
-
-/* EXPLICIT grid placement: when a card goes position:absolute for the
-   morph it vacates its slot, and grid auto-placement would slide the
-   sibling into the empty space (pen card jumps into the water card's
-   column/row and ends up UNDERNEATH the z-20 card — the "disappears
-   then suddenly appears" bug). Fixed slots = the sibling never moves. */
-.components-grid .component-card:nth-child(1) {
-  grid-column: 1;
-  grid-row: 1;
-}
-
-.components-grid .component-card:nth-child(2) {
-  grid-column: 2;
-  grid-row: 1;
-}
-
-.components-grid .component-card:nth-child(3) {
-  grid-column: 1;
-  grid-row: 2;
-}
-
-.components-grid .component-card:nth-child(4) {
-  grid-column: 2;
-  grid-row: 2;
-}
-
-.component-card {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(10px, 1.1cqw, 16px);
-  background: #f5f5f0;   /* off-white — the component stage */
-  border: 1px solid #282828;
-  border-radius: 20px;
-  padding: clamp(14px, 1.6cqw, 22px);
-  min-height: 0;
-  overflow: hidden;
-  /* box-property morph: top/left/width/height transition to the full
-     page rect — NO transform, so the border stays a real 1px and the
-     corners stay real 20px at every frame.
-     SMoother: easeOutExpo-style curve (0.16, 1, 0.3, 1) — fast start,
-     long soft landing (no overshoot). 0.55s matches the preview scale
-     so the card and its content grow in sync. */
-  transition: top 0.55s cubic-bezier(0.16, 1, 0.3, 1),
-    left 0.55s cubic-bezier(0.16, 1, 0.3, 1),
-    width 0.55s cubic-bezier(0.16, 1, 0.3, 1),
-    height 0.55s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.components-grid .component-card {
-  background:
-    linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.92) 50%, rgba(255, 255, 255, 0) 100%),
-    #f5f5f0;
-}
-
-/* the expanded card is a plain stage — no gradient (same specificity,
-   later in the file wins) */
-.components-grid .component-card.is-expanded {
-  background: #f5f5f0;
-}
-
-.component-card.is-expanded {
-  /* the class (React-committed in a separate render) maps the absolute
-     card onto the full page box — the page is the containing block, so
-     100% × 100% IS the rectangle. Class-driven changes transition
-     reliably (the pin inline values are the transition's from-state). */
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 20;
-  /* match the page's exact corner radius (via the shared variable) so the
-     stroke follows the rectangle's corners — a fixed radius mismatches
-     the page's clamp() radius and gets clipped by overflow:hidden */
-  border-radius: var(--page-radius, 20px);
-}
-
-/* Inside the expanded card the components render at a NORMAL size —
-   not stretched to fill the whole rectangle. The preview shares these
-   exact rules so the swap at the land step is invisible. */
-.component-card.is-expanded .wb-column,
-.component-preview .wb-column {
-  gap: 10px;   /* tighter — toggle and button sit closer together */
-}
-
-.component-card.is-expanded .wb-water-button,
-.component-preview .wb-water-button {
-  width: min(340px, 85%);
-}
-
-.component-card.is-expanded .wb-pay-label,
-.component-card.is-expanded .wb-processing-label,
-.component-card.is-expanded .wb-result-label,
-.component-card.is-expanded .wb-retry-label,
-.component-card.is-expanded .wb-home-label,
-.component-preview .wb-pay-label {
-  font-size: 24px;
-}
-
-.component-card.is-expanded .wb-toggle-option,
-.component-preview .wb-toggle-option {
-  padding: 6px 18px;
-  font-size: 13px;
-}
-
-.component-card.is-expanded .ps-slider-wrap,
-.component-preview .ps-slider-wrap {
-  /* fluid — no scale needed; the percentage geometry fills the card */
-}
-
-.component-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  /* the head always paints ABOVE the preview content — on cramped
-     mobile cards the toggle overflows its box and would cover the
-     title; the title must stay on top (toggle sits behind the text) */
-  position: relative;
-  z-index: 2;
-}
-
-.component-head-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.component-name {
-  font-size: clamp(12px, 1.2cqw, 16px);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #151515;   /* dark text on the off-white card */
-}
-
-.component-tag {
-  font-size: clamp(8px, 0.8cqw, 11px);
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #6b6b64;
-  white-space: nowrap;
-}
-
-.component-eye {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 1px solid #282828;
-  background: #ffffff;
-  color: #151515;
-  cursor: pointer;
-  transition: transform 0.15s ease, background 0.15s ease;
+/* ---------- the sea ---------- */
+.sea {
   flex: none;
-}
-
-.component-eye:hover {
-  transform: scale(1.08);
-  background: #e9e9e4;
-}
-
-.component-eye:active {
-  transform: scale(0.94);
-}
-
-/* download button — same ghost style as the eye toggle, slightly
-   smaller (15px icon vs 16px) so the eye stays the primary control */
-.component-download {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 1px solid #282828;
-  background: #ffffff;
-  color: #151515;
-  cursor: pointer;
-  transition: transform 0.15s ease, background 0.15s ease;
-  flex: none;
-}
-
-.component-download:hover {
-  transform: scale(1.08);
-  background: #e9e9e4;
-}
-
-.component-download:active {
-  transform: scale(0.94);
-}
-
-/* the preview shows the ORIGINAL component at 55% scale — exact
-   proportions, just smaller (desktop AND mobile). The morph grows the
-   card AND scales the content to 100% in sync (same 0.45s easing); the
-   real component mounts at scale 1, so the swap is invisible. */
-.component-card > .component-preview {
-  transform: scale(0.55);
-  transform-origin: center;
-  transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.component-card.is-expanded > .component-preview {
-  transform: scale(1);
-}
-
-/* water card preview (DESKTOP): same miniature treatment as the pen
-   card — 0.35 scale, center origin, exact proportions. The is-expanded
-   reset (higher specificity) restores scale(1) so the morph still lands
-   at full size. */
-@media (min-width: 1401px) {
-  .components-grid .component-card:nth-child(1) > .component-preview {
-    transform: scale(0.35);
-  }
-  .components-grid .component-card:nth-child(1).is-expanded > .component-preview {
-    transform: scale(1);
-  }
-  /* water's preview stays EXACTLY where it was (cap 12) — the other
-     three previews shift DOWN to match it (see below). */
-  /* ALL FOUR previews render their content at the SAME visual height
-     (water's 25px) — centered content then leaves the SAME bottom cap
-     in every card (the "caps differ" bug). Scale factors from the
-     measured untransformed heights: pen 146px → 0.17, wwm 44px →
-     0.57, atc 62px → 0.40. */
-  .components-grid .component-card:nth-child(3) > .component-preview {
-    transform: scale(0.93);   /* cap lands at 12 like water */
-  }
-  .components-grid .component-card:nth-child(3).is-expanded > .component-preview {
-    transform: scale(1);   /* MUST reset — else the button stays small
-                              through the morph and jumps at the swap */
-  }
-  .components-grid .component-card:nth-child(4) > .component-preview {
-    transform: scale(0.66);   /* bigger — user asked; cap lands at 12 like water */
-  }
-  .components-grid .component-card:nth-child(4).is-expanded > .component-preview {
-    transform: scale(1);   /* MUST reset — else the button stays small
-                              through the morph and jumps at the swap */
-  }
-}
-
-/* pen slider: slide text clears the head row (same alignment as the
-   water button's content) — applied to BOTH preview and expanded so
-   the morph swap stays exact */
-.component-card .ps-slider-wrap,
-.component-card.is-expanded .ps-slider-wrap {
-  margin-top: 22px;
-}
-
-/* the slide-text wrap's -14px bottom margin eats the gap — neutralize
-   it inside the pen card so the text and track have real space */
-.component-card .ps-slide-text-wrap,
-.component-card.is-expanded .ps-slide-text-wrap {
-  margin-bottom: 0;
-}
-
-/* pen card preview (DESKTOP): mirror the water button — the PREVIEW
-   scales (0.45, center origin) so the content grows around the card's
-   center during the morph. Bottom-anchored scaling made the slider dip
-   with the card's moving bottom edge ("goes down then comes up");
-   center anchoring moves with the card's center — smooth, no dip. */
-@media (min-width: 1401px) {
-  .components-grid .component-card:nth-child(2) > .component-preview {
-    transform: scale(0.30);   /* bigger — user asked again */
-    transform-origin: center;
-    justify-content: center;
-    transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  .components-grid .component-card:nth-child(2).is-expanded > .component-preview {
-    transform: scale(1);
-  }
-  .components-grid .component-card:nth-child(2) .ps-slider-wrap {
-    transform: none;   /* the preview handles the scale now */
-    margin-top: 0;
-  }
-  .components-grid .component-card:nth-child(2).is-expanded .ps-slider-wrap {
-    margin-top: 22px;
-  }
-}
-
-/* preview padding reset (DESKTOP): the expanded card uses the base
-   22px padding; the small cards drop the bottom padding so the scaled
-   content centers cleanly in the same body space. */
-@media (min-width: 1401px) {
-  .components-grid .component-card:not(.is-expanded) > .component-preview,
-  .components-grid .component-card:nth-child(2):not(.is-expanded) > .component-preview {
-    padding-bottom: 0;
-  }
-}
-
-/* ============================================================
-   Static preview shown while the card is small — the real component
-   only mounts (starts working) after the morph to full size.
-   ============================================================ */
-.component-preview {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(10px, 1.1cqw, 16px);
-}
-
-/* the previews reuse the REAL components' scoped classes (same sizing,
-   same look) so the swap at the land step is invisible — no preview-*
-   styles */
-
-/* STATIC FRAME: the preview must not run any animation (shimmer sweep,
-   chevron drift, gradient sway all consume resources while idle). The
-   real component only mounts after the morph, and its animations start
-   then. Freezing via reduced-motion semantics — the exact rules the
-   browser already uses for animation suppression. */
-.component-preview .ps-track::before,
-.component-preview .ps-track-chevrons,
-.component-preview .ps-slide-text svg animate {
-  animation: none !important;
-}
-
-.component-preview .ps-slide-text-wrap {
-  transition: none !important;
-}
-
-/* ============ WATER BUTTON (scoped wb-) ============ */
-.wb-stage {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
-.wb-home-view {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  text-align: center;
-}
-
-.wb-home-view-icon {
-  margin-bottom: 4px;
-}
-
-.wb-home-title {
-  font-family: 'Inter', system-ui, sans-serif;
-  font-size: 28px;
-  font-weight: 600;
-  color: #151515;   /* black text — visible on the off-white stage */
-  letter-spacing: -0.5px;
-}
-
-.wb-home-sub {
-  font-family: 'Inter', system-ui, sans-serif;
-  font-size: 15px;
-  color: #a6a6a6;
-}
-
-.wb-home-back {
-  margin-top: 10px;
-  border: none;
-  background: #151515;   /* black button */
-  color: #ffffff;         /* white text */
-  font-family: 'Inter', system-ui, sans-serif;
-  font-size: 14px;
-  font-weight: 600;
-  padding: 10px 24px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease;
-}
-
-.wb-home-back:hover {
-  transform: translateY(-1px);
-}
-
-.wb-home-back:active {
-  transform: translateY(1px);
-}
-
-.wb-column {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 24px;
-  width: 100%;   /* fill the stage so the button's width:100% resolves */
-}
-
-.wb-toggle {
   position: relative;
-  display: flex;
-  background: #e6e6e0;
-  border-radius: 999px;
-  padding: 4px;
-  gap: 2px;
-}
-
-.wb-toggle-option {
-  flex: 1 1 0;
-  width: calc(50% - 1px);
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  white-space: nowrap;
-  position: relative;
-  z-index: 1;
-  border: none;
-  background: none;
-  padding: 8px 22px;
-  border-radius: 999px;
-  font-family: 'Inter', system-ui, sans-serif;
-  font-size: 14px;
-  font-weight: 600;
-  color: #6b6b64;
-  cursor: pointer;
-  transition: color 200ms ease;
-}
-
-.wb-toggle-option.active {
-  color: #ffffff;
-}
-
-.wb-toggle-option:disabled {
-  cursor: default;
-}
-
-.wb-toggle-thumb {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
-  width: calc(50% - 5px);
-  background: #181818;
-  border-radius: 999px;
-  transition: left 250ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.wb-toggle-thumb.success {
-  left: 4px;
-}
-
-.wb-toggle-thumb.failure {
-  left: calc(50% + 1px);
-}
-
-.wb-water-button {
-  width: min(516px, 100%);
-  aspect-ratio: 516 / 106.9;
-  height: auto;
-  position: relative;
-  z-index: 0;
-  border-radius: 35px;
+  margin: var(--pad) var(--pad) 0 0;
+  border-radius: calc(var(--round) - var(--pad));
+  height: clamp(150px, calc(var(--app-h, 100dvh) - 420px), 720px);
   overflow: hidden;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
-  appearance: none;
-  border: none;
-  padding: 0;
-  background-color: transparent;
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
-  background-position: 0 0;
-  cursor: pointer;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  outline: none;
+  background: #1c4f74;
+  transition: height 0.7s var(--out);
 }
+.is-chatting .sea { height: clamp(96px, 19dvh, 168px); }
+.sea.is-flat { background: linear-gradient(#4b8fc0, #cfe7ef 57%, #1d7f9c 58%, #0b4066); }
+.sea-stage { position: absolute; inset: 0; touch-action: none; }
+/* unseen buttons over what is drawn on the canvas */
+.toys-over { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-radius: inherit; }
+.thing, .craft { position: absolute; left: 0; top: 0; pointer-events: auto; border-radius: 12px; -webkit-tap-highlight-color: transparent; }
+.thing { touch-action: none; cursor: grab; }
+.thing:active { cursor: grabbing; }
+.craft { cursor: pointer; }
+:is(.thing, .craft):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.arcs { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px; overflow: visible; opacity: 0; pointer-events: none; fill: none; stroke: #f6f9ff; stroke-width: 1.15; stroke-linejoin: round; stroke-linecap: round; }
+.arcs-halo { stroke: #7ea6ff; stroke-width: 5; opacity: 0.38; }
+.is-struck .arcs { animation: arcs 0.9s linear; }
+.float-bob::before { content: ''; position: absolute; inset: -85%; border-radius: 50%; opacity: 0; pointer-events: none; background: radial-gradient(closest-side, rgb(196 216 255 / 0.85), rgb(126 166 255 / 0.32) 45%, transparent); }
+.is-struck::before { animation: glare 0.9s ease-out; }
+@keyframes arcs { from, 70% { opacity: 1; } to { opacity: 0; } }
+@keyframes glare { from { opacity: 1; } 22% { opacity: 0.35; } 30% { opacity: 0.7; } 48% { opacity: 0.2; } 56% { opacity: 0.4; } to { opacity: 0; } }
 
-/* static preview: drop the shadow so the visual bottom sits at the
-   same 9px gap as the other previews (the shadow bleeds ~5px into the
-   gap). The real component (expanded) keeps its shadow. */
-.component-preview .wb-water-button {
-  box-shadow: none;
-}
 
-.wb-pay-label,
-.wb-processing-label,
-.wb-result-label,
-.wb-retry-label,
-.wb-home-label {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  font-weight: 600;
-  font-size: 33px;
-  letter-spacing: -0.5px;
-  white-space: nowrap;
+.sea-canvas { width: 100%; height: 100%; display: block; }
+.sea-ui {
+  position: absolute; inset: 14px 14px auto;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
   pointer-events: none;
 }
+.sea-ui > * { pointer-events: auto; }
+.day-slider {
+  position: relative;
+  display: flex; align-items: center; gap: 8px;
+  height: 32px; padding: 0 12px 0 5px;
+  border-radius: 999px;
+  background: rgb(21 27 33 / 0.62);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.16), 0 1px 2px rgb(0 0 0 / 0.10), 0 4px 14px -4px rgb(0 0 0 / 0.22);
+  color: #fff;
+}
+/* in rough weather the slider folds into its LIVE button */
+.day-slider { transition: padding 0.45s var(--out), gap 0.45s var(--out); }
+.day-range { display: grid; grid-template-columns: 1fr; transition: grid-template-columns 0.45s var(--out), opacity 0.25s; }
+.day-range > span { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: clip visible; }
+.day-slider.is-shut { gap: 0; padding-right: 5px; }
+.is-shut .day-range { grid-template-columns: 0fr; opacity: 0; }
+.day-live { height: 22px; padding: 0 8px; border-radius: 999px; font: 400 10px/22px var(--mono); letter-spacing: 0.04em; color: rgb(255 255 255 / 0.6); transition: background 0.2s, color 0.2s; }
+.day-live.is-live { background: rgb(255 255 255 / 0.16); color: #fff; }
+.day-label { flex: none; opacity: 0.8; }
+.day-slider input { -webkit-appearance: none; appearance: none; width: clamp(70px, 11vw, 130px); height: 28px; margin: 0; background: none; cursor: grab; touch-action: pan-y; }
+.day-slider input:active { cursor: grabbing; }
+.day-slider input::-webkit-slider-runnable-track { height: 3px; border-radius: 3px; background: rgb(255 255 255 / 0.35); }
+.day-slider input::-moz-range-track { height: 3px; border-radius: 3px; background: rgb(255 255 255 / 0.35); }
+.day-slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5.5px; border-radius: 50%; background: #fff; box-shadow: 0 0.5px 1px rgb(0 0 0 / 0.22), 0 2px 5px -1px rgb(0 0 0 / 0.28); }
+.day-slider input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
 
-.wb-pay-label {
-  color: #ffffff;
-  text-shadow: 0 4px 1.65px rgba(0, 0, 0, 0.13);
-  transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1), filter 250ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+.float-bob {
+  position: absolute; left: 0; top: 0;
+  width: 54px; height: 54px;
+  touch-action: none; cursor: grab; will-change: transform; visibility: hidden;
+}
+.float-bob:active { cursor: grabbing; }
+.float-bob-spin, .float-bob-spin svg { display: block; width: 100%; height: 100%; }
+.float-bob-skin { display: block; width: calc(100% + 28px); height: calc(100% + 28px); margin: -14px; padding: 14px; box-sizing: border-box;
+  -webkit-mask-image: linear-gradient(#000 calc(14px + var(--dry, 60px) - 3px), rgb(0 0 0 / 0.16) calc(14px + var(--dry, 60px) + 3px));
+  mask-image: linear-gradient(#000 calc(14px + var(--dry, 60px) - 3px), rgb(0 0 0 / 0.16) calc(14px + var(--dry, 60px) + 3px));
 }
 
-.wb-water-button.processing .wb-pay-label,
-.wb-water-button.success .wb-pay-label,
-.wb-water-button.failed .wb-pay-label {
-  opacity: 0;
-  filter: blur(8px);
-  transform: translate(-50%, calc(-50% - 14px));
+/* the light goes when the Kraken comes */
+.dread { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(75% 105% at var(--at, 50% 50%), transparent 30%, rgb(2 6 10 / 0.42) 78%, rgb(1 3 6 / 0.7)); }
+
+/* the impact frames of a strike */
+.sea-stage { will-change: transform; }
+.sea-stage[data-impact="negative"] { filter: grayscale(1) invert(1) contrast(3.2) brightness(1.12); }
+.sea-stage[data-impact="ink"] { filter: grayscale(1) contrast(4.5) brightness(1.25); }
+/* the Kraken's impact frames are drawn (world/ink.js); bob joins in as a cut-out */
+.sea-stage[data-ink] .dread { visibility: hidden; }
+.sea-stage[data-ink] .float-bob { filter: grayscale(1) contrast(6); }
+.sea-stage[data-ink="2"] .float-bob { filter: grayscale(1) contrast(6) invert(1); }
+
+/* the plan of the raft on the water, and what bob says about it */
+.raft-plan { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+.raft-plan.is-on { opacity: 1; }
+.raft-plan path { fill: rgb(255 255 255 / 0.13); stroke: #fff; stroke-width: 1.6; stroke-dasharray: 6 5; stroke-linejoin: round; animation: march 0.9s linear infinite; transition: opacity 0.3s; }
+.raft-plan .way { fill: none; stroke-width: 1.4; stroke-dasharray: 1.5 6; stroke-linecap: round; stroke: rgb(255 255 255 / 0.75); }
+.raft-plan circle { fill: #fff; }
+@keyframes march { to { stroke-dashoffset: -22; } }
+.raft-ask { min-width: 0; display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 6px 0 12px; border-radius: 999px; color: #fff; font-size: 12.5px; line-height: 16px; white-space: nowrap; background: rgb(21 27 33 / 0.62); -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4); box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.16), 0 4px 14px -4px rgb(0 0 0 / 0.22); animation: ask 0.55s var(--spring); }
+.raft-ask.is-won { padding-right: 14px; }
+.raft-ask > span:not(.pips) { overflow: hidden; text-overflow: ellipsis; animation: ask-text 0.35s var(--out); }
+.raft-ask .short { display: none; }
+.raft-ask button { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: rgb(255 255 255 / 0.65); }
+.pips { flex: none; display: grid; gap: 2px; transform: rotate(-8deg); }
+.pips i { width: 20px; height: 4.5px; border-radius: 1.5px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.5); }
+.pips .is-in { background: linear-gradient(90deg, #c98d52, #e2ae74 40%, #b87b42); box-shadow: none; animation: pip 0.5s var(--spring); }
+@keyframes pip { from { transform: translateX(-16px); opacity: 0; } }
+@keyframes ask { from { opacity: 0; transform: translateY(-10px) scale(0.92); } }
+@keyframes ask-text { from { opacity: 0; transform: translateY(6px); } }
+
+.impact {
+  position: absolute; inset: -5%; opacity: 0; pointer-events: none;
+  background: repeating-conic-gradient(from 7deg at calc(var(--hit-x, 50%) + 5%) calc(var(--hit-y, 60%) + 5%), #fff 0 0.7deg, transparent 1.1deg 5.3deg, #fff 5.6deg 7.4deg, transparent 7.8deg 13deg, #fff 13.2deg 13.6deg, transparent 14deg 19deg);
+  -webkit-mask-image: radial-gradient(circle at calc(var(--hit-x, 50%) + 5%) calc(var(--hit-y, 60%) + 5%), transparent 90px, #000 260px);
+  mask-image: radial-gradient(circle at calc(var(--hit-x, 50%) + 5%) calc(var(--hit-y, 60%) + 5%), transparent 90px, #000 260px);
+}
+.sea-stage[data-impact] .impact { opacity: 0.85; }
+
+/* ---------- who this is; the chat's header once you talk ---------- */
+.who {
+  flex: none;
+  position: relative; z-index: 2;
+  width: 100%; max-width: calc(760px + 2 * var(--edge));
+  margin: 0 auto;
+  padding: 14px var(--edge) 12px;
+  display: flex; align-items: center; gap: 14px;
+  transition: padding 0.5s var(--ease);
+}
+.photo-tile {
+  flex: none; width: 84px; height: 84px; margin-top: -50px;
+  border-radius: 24px; overflow: hidden;
+  background: var(--layer-2);
+  box-shadow: 0 0 0 5px var(--bg);
+  transition: width 0.5s var(--ease), height 0.5s var(--ease), margin 0.5s var(--ease), border-radius 0.5s var(--ease);
+}
+.photo-tile img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.name-block { min-width: 0; flex: 1; white-space: nowrap; }
+.name, .role { overflow: hidden; text-overflow: ellipsis; }
+.name { font-size: 22px; line-height: 28px; font-weight: 500; letter-spacing: -0.015em; transition: font-size 0.5s var(--ease), line-height 0.5s var(--ease); }
+.role { display: block; font-size: 13px; line-height: 20px; color: var(--text-3); }
+.is-chatting .who { padding-block: 9px; border-bottom: 1px solid var(--line-1); }
+.is-chatting .photo-tile { width: 36px; height: 36px; margin-top: 0; border-radius: 11px; box-shadow: 0 0 0 0 var(--bg); }
+.is-chatting .name { font-size: 14px; line-height: 20px; letter-spacing: 0; }
+.is-chatting .role { font-size: 12px; line-height: 16px; }
+
+/* one row, one height: resume, X, GitHub, work with me */
+.actions { flex: none; display: flex; align-items: center; gap: 8px; }
+.home-socials { display: flex; gap: 8px; }
+.view-resume, .home-social, .actions .work-with-me { height: 36px; border-radius: 999px; font: 500 13px/1 'Inter', system-ui, sans-serif; white-space: nowrap; transition: background 0.2s, transform 0.25s var(--spring); }
+/* keys you can press: lit along the top edge, dark under the bottom one */
+.view-resume, .home-social, .row .pill:not(.is-solid) {
+  color: var(--text);
+  background: linear-gradient(180deg, #45474c, #2f3034);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 -1px 0 rgb(0 0 0 / 0.28), 0 0 0 0.5px rgb(0 0 0 / 0.6), 0 2px 5px rgb(0 0 0 / 0.38);
+  transition: filter 0.2s, box-shadow 0.12s, transform 0.25s var(--spring);
+}
+:is(.view-resume, .home-social, .row .pill:not(.is-solid)):active { transform: translateY(1.5px); filter: brightness(0.86); box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.5), inset 0 0 0 0.5px rgb(0 0 0 / 0.5), 0 0 0 rgb(0 0 0 / 0); }
+.view-resume { position: relative; display: inline-flex; align-items: center; gap: 9px; padding: 0 15px 0 13px; }
+.home-social { width: 36px; display: grid; place-items: center; }
+.home-social svg { transition: transform 0.45s var(--spring); }
+.sheet { flex: none; position: relative; width: 13px; height: 17px; padding: 6px 2.5px 0; border-radius: 2px 5px 2px 2px; display: grid; align-content: start; gap: 2px; background: linear-gradient(215deg, #b9bec7 4px, #f7f8fa 4.5px); box-shadow: 0 1px 3px rgb(0 0 0 / 0.45); transform: rotate(-5deg); transform-origin: 50% 100%; transition: transform 0.4s var(--spring), box-shadow 0.3s; }
+.sheet i { height: 1.5px; border-radius: 1px; background: #7d8592; transform-origin: 0 50%; }
+.sheet i:first-child { background: #4176e6; }
+.sheet i:last-child { width: 60%; }
+:is(.actions, .row) .work-with-me { gap: 7px; padding: 0 13px 0 11px; font: 600 12.5px/1 'Inter', system-ui, sans-serif; white-space: nowrap; box-shadow: none; }
+:is(.actions, .row) .work-with-me::before { inset: -8px -8px -8px -4px; }     /* its early hover must not cover GitHub */
+:is(.actions, .row) .follow-eyes { gap: 3px; }
+:is(.actions, .row) .follow-eye { width: 10px; height: 19px; }
+:is(.actions, .row) .work-with-me:active { transform: scale(0.95); }
+.is-chatting :is(.view-resume, .home-social, .actions .work-with-me) { height: 34px; }
+.is-chatting .home-social { width: 34px; }
+
+/* ---------- the transcript ---------- */
+.thread { flex: 1 1 0; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; overflow-anchor: none; outline: none; scrollbar-width: thin; scrollbar-color: #5a5a5e transparent; }
+.column { width: 100%; max-width: calc(760px + 2 * var(--edge)); margin: 0 auto; padding: 6px var(--edge) 26px; display: flex; flex-direction: column; }
+.msg { min-width: 0; }
+.msg + .msg { margin-top: 16px; }
+.msg.from-you { margin-top: 26px; display: flex; flex-direction: column; align-items: flex-end; }
+.bubble { max-width: min(78%, 560px); padding: 10px 16px; border-radius: 20px; background: var(--layer-2); overflow-wrap: anywhere; white-space: pre-wrap; }
+.flight { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; background: rgb(44 44 46 / var(--there, 0)); will-change: transform, width, height; }
+.flight p { position: absolute; left: 0; top: 0; overflow-wrap: anywhere; white-space: pre-wrap; will-change: transform; }
+
+/* a row makes room for itself (stream.rs), instead of appearing */
+.seat { display: grid; grid-template-rows: 1fr; animation: seat 0.42s var(--out) backwards; transition: grid-template-rows 0.42s var(--out), opacity 0.2s; }
+.seat.is-slow { animation-duration: 1s; animation-timing-function: cubic-bezier(0.5, 0, 0.14, 1); }
+.seat > div { min-width: 0; min-height: 0; animation: seat-clip 0.42s; }
+.seat.is-slow > div { animation-duration: 1s; }
+.seat.is-shut { grid-template-rows: 0fr; opacity: 0; }
+.seat.is-shut > div { overflow: hidden; }
+@keyframes seat { from { grid-template-rows: 0fr; opacity: 0; } }
+@keyframes seat-clip { from, to { overflow: hidden; } }
+
+.msg-text { max-width: 640px; min-width: 0; }
+.msg-text p + p, .tb-scene .tb-run + .tb-run { margin-top: 12px; }
+/* bob writes a little ahead of the text, so the line ends before the edge */
+.msg-text p, .msg-typing .tb-run { padding-right: 2em; }
+.msg-card > div { padding-top: 14px; }
+.code { max-width: 640px; margin: 0; border-radius: 16px; background: var(--layer-1); overflow: hidden; }
+.code figcaption { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 0 16px; font: 400 11px/28px var(--mono); color: var(--caption); }
+.code pre { margin: 0; padding: 4px 16px 14px; overflow-x: auto; overscroll-behavior-x: contain; font: 400 12.5px/20px var(--mono); color: var(--text-2); tab-size: 4; border-radius: 0 0 16px 16px; }
+.code pre:focus-visible { outline-offset: -2px; }
+.code code { font: inherit; }
+/* what a card holds comes in one after the other */
+:is(.works, .toys, .deeds, .tools, .langs) > *, .about > .stack { animation: arrive 0.9s cubic-bezier(0.22, 0.7, 0.2, 1) backwards; animation-delay: calc(0.14s + var(--late, 0s) + var(--i, 0) * 0.1s); }
+:is(.works, .toys, .deeds, .tools, .langs) > :nth-child(2) { --i: 1; } :is(.works, .toys, .deeds, .tools, .langs) > :nth-child(3) { --i: 2; } :is(.works, .toys, .deeds, .tools, .langs) > :nth-child(4) { --i: 3; } :is(.works, .toys, .deeds, .tools, .langs) > :nth-child(n + 5) { --i: 4; }
+.about > .stack { --late: 0.32s; }
+.about .tools { --late: 0.4s; } .about .langs { --late: 0.5s; }
+@keyframes arrive { from { opacity: 0; transform: translateY(26px) scale(0.97); } }
+
+.acts { display: flex; align-items: center; gap: 4px; height: 28px; margin-top: 6px; margin-left: -6px; color: var(--caption); font-size: 12px; opacity: 0.85; }
+.from-you .acts { margin: 4px 0 0; }
+.acts time { padding: 0 6px; }
+.act { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; color: var(--caption); transition: background 0.15s, color 0.15s, transform 0.25s var(--spring); }
+.act:active { transform: scale(0.88); }
+.act.is-on { color: var(--blue); }
+
+.shimmer {
+  color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(100deg, var(--caption) 40%, #fff 50%, var(--caption) 60%);
+  background-size: 300% 100%;
+  animation: shimmer 1.5s linear infinite;
+}
+@keyframes shimmer { from { background-position: 100% 0; } 66%, to { background-position: 0 0; } }
+.process { margin-bottom: 10px; border-bottom: 0.5px solid transparent; padding-bottom: 8px; color: var(--text-3); transition: border-color 0.5s; }
+.process.is-done { border-color: var(--line-2); }
+.process > button { display: inline-flex; align-items: center; font-size: 14px; cursor: default; }
+.process.is-done > button { cursor: pointer; }
+.process .icon, .picker .icon { transition: transform 0.2s var(--ease), opacity 0.3s; }
+.process > button > .icon { margin-left: 4px; opacity: 0; }
+.process.is-done > button > .icon { opacity: 1; }
+.icon.is-open { transform: rotate(180deg); }
+/* the icon of the step under way moves the way the thing itself would */
+.step { flex: none; display: grid; width: 24px; height: 24px; align-items: center; overflow: visible; color: var(--text); transition: width 0.4s var(--out); }
+.is-done .step { width: 0; }
+.step > span { width: 16px; height: 16px; animation: step-in 0.32s var(--spring); }
+.step .icon, .step svg { overflow: visible; }
+@keyframes step-in { from { opacity: 0; transform: scale(0.4) rotate(-30deg); } }
+.does-read .icon { animation: look-over 1.1s ease-in-out infinite; }
+@keyframes look-over { 0%, 100% { transform: translate(-2px, -1px); } 25% { transform: translate(1px, -2.5px) rotate(8deg); } 50% { transform: translate(3px, 0.5px) rotate(4deg); } 75% { transform: translate(0, 2px) rotate(-8deg); } }
+.does-match svg path { transform-origin: 8px 8px; }
+.does-match svg path:nth-child(1) { animation: ring 0.9s var(--out) infinite; }
+.does-match svg path:nth-child(2) { animation: ring 0.9s 0.08s var(--out) infinite; }
+.does-match svg path:nth-child(n + 3) { animation: dart 0.9s cubic-bezier(0.5, 0, 0.2, 1) infinite; }
+@keyframes ring { 0%, 30% { transform: none; } 42% { transform: scale(0.86); } 100% { transform: none; } }
+@keyframes dart { 0% { transform: translate(5px, -5px); opacity: 0; } 32%, 82% { transform: none; opacity: 1; } 100% { transform: none; opacity: 0; } }
+.does-type svg path:nth-child(2) { animation: scribble 0.7s ease-in-out infinite; }
+@keyframes scribble { 0%, 100% { transform: translate(-1.6px, 0.6px); } 30% { transform: translate(0.2px, 1px); } 60% { transform: translate(1.4px, 0); } 80% { transform: translate(0, -1px); } }
+.fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.42s var(--out); }
+.fold.is-open { grid-template-rows: 1fr; }
+.fold ul { overflow: hidden; min-height: 0; visibility: hidden; transition: visibility 0.3s; }
+.fold.is-open ul { visibility: visible; }
+.fold li { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 13px; color: var(--caption); }
+.fold li:first-child { margin-top: 6px; }
+.fold code { font: 400 12px/18px var(--mono); padding: 1px 5px; border-radius: 5px; background: var(--layer-2); color: var(--text-2); }
+
+.next { display: flex; flex-wrap: wrap; gap: 8px; padding: 15px 1px 1px; }
+.next button, .pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  min-height: 36px; padding: 6px 14px; border-radius: 999px;
+  font-size: 13px; line-height: 20px; color: var(--text-2);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  transition: background 0.15s, color 0.15s, transform 0.25s var(--spring);
+}
+.next button { animation: rise 0.35s var(--ease) backwards; }
+.next button:nth-child(2) { animation-delay: 0.05s; }
+.next button:nth-child(3) { animation-delay: 0.1s; }
+.next button:active, .pill:active { transform: scale(0.95); }
+.pill.is-solid { background: var(--text); color: var(--bg); font-weight: 500; box-shadow: none; }
+@keyframes line { from { transform: scaleX(0); } }
+@keyframes nod { 25% { transform: translateY(-3px) rotate(-10deg); } 55% { transform: translateY(0) rotate(8deg); } 80% { transform: rotate(-3deg); } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+
+/* ---------- bob's brain ---------- */
+.wake { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; font-size: 13px; color: var(--text-3); }
+.wake small { font-size: 12px; color: var(--caption); }
+.wake .bar { flex: 0 1 220px; margin: 0; }
+.bar { height: 4px; margin: 12px 0; border-radius: 2px; overflow: hidden; background: var(--layer-3); }
+.bar i { display: block; height: 100%; border-radius: 2px; background: var(--blue); transform-origin: 0 50%; transition: transform 0.3s linear; }
+.bar.is-waiting i { animation: waiting 1.1s ease-in-out infinite alternate; }
+@keyframes waiting { to { translate: 92% 0; } }
+.by-ai { padding: 0 6px; }
+.brain-menu { width: min(300px, 100%); padding: 16px; font-size: 13px; line-height: 19px; color: var(--text-2); }
+.brain-menu header { display: flex; justify-content: space-between; align-items: baseline; font-weight: 500; color: var(--text); }
+.brain-menu small { font: 400 11px var(--mono); color: var(--caption); }
+.brain-menu p { margin: 6px 0 12px; }
+.brain-menu .is-bad { color: #f0a08a; }
+.picker.brain.is-awake span:not(.icon) { color: var(--blue); }
+
+/* ---------- the message box ---------- */
+.dock { flex: none; position: relative; width: 100%; max-width: calc(792px + 2 * (var(--edge) - 16px)); margin: 0 auto; padding: 0 calc(var(--edge) - 16px) 4px; }
+.dock::before { content: ''; position: absolute; inset: -24px 0 auto; height: 24px; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
+.composer {
+  position: relative;
+  border-radius: 28px; padding-top: 8px;
+  background: var(--layer-2);
+  box-shadow: 0 0 0 0.5px var(--line-2), 0 4px 16px rgb(0 0 0 / 0.12), 0 0 24px rgb(0 0 0 / 0.12);
+}
+.composer textarea {
+  display: block; width: 100%; min-height: 36px; margin: 0; padding: 6px 18px 6px 18px;
+  border: 0; outline: 0; resize: none; background: none; color: var(--text);
+  font: inherit; caret-color: var(--blue);
+  transition: height 0.22s var(--out);
+}
+.composer textarea::placeholder { color: var(--caption); opacity: 1; transition: opacity 0.3s; }
+.composer.is-sent textarea::placeholder { opacity: 0; transition: none; }
+.composer-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px 8px; }
+.plus, .send, .sound { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; transition: background 0.2s, transform 0.25s var(--spring); }
+.plus { background: var(--layer-3); }
+.plus .icon { transition: transform 0.3s var(--spring); }
+.plus.is-open .icon { transform: rotate(45deg); }
+.picker { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 11px; border-radius: 16px; transition: background 0.2s; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.picker span:not(.icon) { font-weight: 400; color: var(--caption); }
+.send { background: #4176e6; color: #fff; opacity: 0.45; }
+.send { transition: background 0.2s, opacity 0.2s, transform 0.25s var(--spring); }
+.send.is-ready { opacity: 1; }
+:is(.plus, .send, .sound):active { transform: scale(0.9); }
+.sound { margin-left: auto; background: var(--layer-3); color: var(--text-2); }
+.sound path { transition: opacity 0.25s, transform 0.4s var(--spring); transform-origin: 11px 12px; }
+.sound .cross, .sound.is-off :is(.near, .far) { opacity: 0; transform: scale(0.5); }
+.sound.is-off { color: var(--caption); }
+.sound.is-off .cross { opacity: 1; transform: none; }
+.sound:active .near { transform: translateX(1px); } .sound:active .far { transform: translateX(2.5px); }
+.status { position: relative; display: flex; justify-content: center; align-items: center; gap: 8px; height: 28px; font-size: 12px; line-height: 16px; color: var(--caption); font-variant-numeric: tabular-nums; }
+.status .busy { display: flex; gap: 3px; padding-top: 2px; }
+.status .busy i { width: 4px; height: 4px; border-radius: 50%; background: var(--blue); animation: hop 1.15s infinite; }
+.status .busy i:nth-child(2) { animation-delay: 0.19s; } .status .busy i:nth-child(3) { animation-delay: 0.38s; }
+@keyframes hop { 0%, 50%, 100% { transform: none; opacity: 0.6; } 25% { transform: translateY(-4px); opacity: 1; } }
+
+/* menus spring out of the box they belong to */
+.menu {
+  position: absolute; z-index: 30; bottom: calc(100% + 8px); left: 0;
+  border-radius: 24px;
+  background: rgb(48 49 54 / 0.94);
+  -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
+  box-shadow: 0 0 0 0.5px var(--line-2), 0 12px 40px rgb(0 0 0 / 0.4);
+  transform-origin: 24px 100%;
+  animation: menu 0.28s var(--spring);
+}
+.menu.is-leaving { animation: menu-out 0.17s var(--ease) forwards; pointer-events: none; }
+@keyframes menu { from { opacity: 0; transform: scale(0.92) translateY(10px); } }
+@keyframes menu-out { to { opacity: 0; transform: scale(0.94) translateY(10px); } }
+.commands { width: min(440px, 100%); }
+.commands { overflow: hidden; }
+.commands ul { position: relative; max-height: min(300px, 38dvh); overflow-y: auto; padding: 6px; scrollbar-width: none; overscroll-behavior: contain; }
+.commands ul::-webkit-scrollbar { display: none; }
+.scroll { position: relative; }
+/* rows that go on above or below fade into the menu's own colour */
+.scroll ul {
+  --fade: linear-gradient(rgb(0 0 0 / calc(1 - var(--above, 0))), #000 40px, #000 calc(100% - 40px), rgb(0 0 0 / calc(1 - var(--below, 0))));
+  -webkit-mask-image: var(--fade); mask-image: var(--fade);
+}
+.scroll-thumb { position: absolute; z-index: 2; right: 5px; top: 0; width: 5px; border-radius: 3px; background: rgb(255 255 255 / 0.22); touch-action: none; transition: background 0.2s; }
+.scroll-thumb::before { content: ''; position: absolute; inset: 0 -5px; }
+.scroll-thumb:hover, .scroll-thumb:active { background: rgb(255 255 255 / 0.4); }
+.commands li { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 18px 0 12px; border-radius: 18px; font-size: 14px; cursor: pointer; }
+.commands li.is-at { background: var(--hover); }
+.commands li code { flex: none; width: 100px; font: 400 12.5px/1 var(--mono); color: var(--blue); }
+.commands li span { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-keys { display: flex; gap: 14px; padding: 8px 16px; border-top: 0.5px solid var(--line-2); font-size: 11px; line-height: 16px; color: var(--caption); }
+.menu-keys kbd { font: inherit; color: var(--text-2); margin-right: 4px; }
+.swell-menu { width: min(320px, 100%); padding: 14px; }
+.swell-menu header { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 500; line-height: 18px; }
+.swell-menu header .torph { font-size: 11px; font-weight: 400; color: var(--caption); }
+.swell-names { position: relative; height: 26px; font-size: 11px; line-height: 14px; color: var(--caption); }
+.swell-names span { position: absolute; top: 8px; transform: translateX(-50%); }
+.swell-names .is-on { color: var(--text); font-weight: 500; }
+.swell-track { position: relative; height: 36px; border-radius: 18px; overflow: hidden; background: #1d1d1f; box-shadow: inset 0 0 0 1px var(--line-1); cursor: pointer; touch-action: none; }
+.swell-track canvas { width: 100%; height: 100%; display: block; }
+.swell-thumb { position: absolute; left: 0; top: 4px; width: 40px; height: 28px; border-radius: 14px; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); display: flex; align-items: center; justify-content: center; gap: 3px; }
+.swell-thumb b { width: 1.5px; height: 10px; border-radius: 1px; background: #c4c7cc; }
+
+/* ---------- answers with something in them ---------- */
+.label { display: block; font-size: 12px; line-height: 16px; color: var(--caption); }
+.panel { padding: 16px; border-radius: 20px; background: var(--side); box-shadow: inset 0 0 0 1px var(--line-1); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.row :is(.pill, .work-with-me) { height: 36px; min-height: 0; border-radius: 999px; }
+.row .work-with-me { flex: none; }
+.works { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.work { display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; background: var(--side); box-shadow: inset 0 0 0 1px var(--line-1); }
+.work-art { display: grid; aspect-ratio: 560 / 350; overflow: hidden; background: #0e0e10; }
+.work-art video { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.6s var(--ease); }
+.work-art.is-bob { place-items: center; background: #1f2a35; }
+.work-art.is-bob svg { width: 96px; height: 96px; }
+.work-text { padding: 14px 16px 14px; display: flex; flex-direction: column; flex: 1; }
+.work h3 { font-size: 15px; line-height: 22px; font-weight: 500; }
+.work-tag { font: 400 11px/18px var(--mono); color: var(--caption); }
+.work p { margin: 6px 0 10px; font-size: 13px; line-height: 20px; color: var(--text-3); }
+.work-links { margin: auto 0 0 -8px; display: flex; gap: 2px; }
+.work-links a { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border-radius: 9px; font-size: 13px; color: var(--text-2); }
+.work.is-wide { grid-column: 1 / -1; flex-direction: row; }
+.work.is-wide .work-art { flex: 0 0 52%; }
+.work.is-wide .work-text { min-width: 0; }
+
+.mini { display: flex; gap: 8px; margin: 16px 0 0 16px; padding: 10px; background: var(--bg); min-height: 0; border-radius: 14px 0 0; box-shadow: 0 0 0 1px var(--line-2), 0 10px 30px rgb(0 0 0 / 0.4); }
+.work-art.is-harness { background: linear-gradient(140deg, #31456e, #22304c 60%, #1c2436); }
+.mini-side { width: 24px; padding: 7px 0; border-radius: 9px; background: var(--side); display: flex; flex-direction: column; align-items: center; gap: 9px; box-shadow: inset 0 0 0 1px var(--line-1); }
+.mini-side b { width: 9px; height: 9px; border-radius: 3px; box-shadow: inset 0 0 0 1px #6b6f76; }
+.mini-side b.on { background: #6b6f76; }
+.mini-side i { width: 11px; height: 11px; border-radius: 50%; background: var(--blue); }
+.mini-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 4px 6px 0; }
+.mini-me { align-self: flex-end; width: 38%; height: 18px; border-radius: 9px; background: #2f3a52; }
+.mini-l { height: 5px; border-radius: 3px; background: #3b3d41; animation: write 5s var(--ease) infinite; transform-origin: 0 50%; }
+.w80 { width: 80%; } .w70 { width: 70%; animation-delay: 0.7s; } .w60 { width: 60%; animation-delay: 0.3s; }
+@keyframes write { 0% { transform: scaleX(0); } 16%, 92% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+.mini-tool { display: flex; align-items: center; gap: 6px; font: 400 10px/14px var(--mono); color: var(--caption); white-space: nowrap; }
+.mini-tool em { width: 7px; height: 7px; border-radius: 50%; background: #e2792f; }
+.mini-box { margin-top: auto; height: 30px; border-radius: 13px; background: var(--layer-2); position: relative; }
+.mini-box i { position: absolute; right: 6px; bottom: 6px; width: 16px; height: 16px; border-radius: 50%; background: #4176e6; }
+
+.about { display: grid; gap: 12px; }
+.deeds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.deed { display: block; padding: 6px 6px 12px; border-radius: 20px; text-align: left; color: var(--text); background: var(--side); box-shadow: inset 0 0 0 1px var(--line-1); transition: transform 0.4s var(--spring), background 0.2s; }
+.deed-art { position: relative; display: block; aspect-ratio: 4 / 3; margin-bottom: 10px; border-radius: 14px; overflow: hidden; isolation: isolate; }
+.deed :is(img, canvas) { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s var(--ease); }
+.is-brand .deed-art { background: linear-gradient(#8fc0d8, #1d4f86 60%, #0b2a5c); }
+.is-type .deed-art { background: linear-gradient(140deg, #18121f, #4a3a63); }
+.is-3d .deed-art { background: linear-gradient(#5aa6dc, #cfe4f0 48%, #2f7fae 50%, #17527c); }
+.twin-bob { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+.twin-bob :is(.float-bob-spin, svg) { display: block; width: 100%; height: 100%; }
+.deed strong { display: flex; align-items: center; gap: 4px; padding: 0 8px; font-size: 14px; line-height: 20px; font-weight: 500; }
+.deed strong svg { color: var(--caption); transition: transform 0.35s var(--spring); }
+.deed small { display: block; padding: 0 8px; font-size: 12px; line-height: 17px; color: var(--text-3); }
+.deed-try { position: absolute; left: 8px; bottom: 8px; padding: 4px 10px; border-radius: 99px; font-size: 12px; line-height: 16px; color: #fff; background: rgb(12 20 30 / 0.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.deed:active { transform: scale(0.98); }
+
+.stack-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.stack-hint { display: flex; align-items: flex-end; gap: 6px; margin-bottom: -4px; font-size: 13px; line-height: 18px; color: var(--text-2); }
+.stack-hint > :is(span, button) { padding-bottom: 8px; }
+.stack-hint button { font: inherit; color: var(--blue); cursor: pointer; }
+.stack-hint svg { flex: none; animation: nudge 1.8s var(--ease) 1.2s infinite; }
+.stack-hint path { stroke-dasharray: 1; animation: ink 0.5s var(--out) 0.7s backwards; }
+.stack-hint path + path { animation-delay: 1s; }
+@keyframes ink { from { stroke-dashoffset: 1; } }
+@keyframes nudge { 50% { transform: translateY(4px); } }
+.by-touch { display: none; }
+@media (hover: none) { .by-mouse { display: none; } .by-touch { display: inline; } }
+.stack .langs { margin-top: 10px; }
+
+/* keycaps: a side that stays, and a top that goes down */
+.key { position: relative; display: block; width: 100%; padding: 0 0 6px; cursor: pointer; font: inherit; color: var(--text-2); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.key::before { content: ''; position: absolute; inset: 8px 0 0; border-radius: 16px; background: color-mix(in srgb, var(--c, #8b9099) 26%, #101012); box-shadow: 0 5px 10px rgb(0 0 0 / 0.35); }
+.cap { position: relative; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, var(--c, #8b9099) 11%, #3b3c41), color-mix(in srgb, var(--c, #8b9099) 7%, #29292d)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 0 0 1px rgb(255 255 255 / 0.04); transition: transform 0.18s var(--out); }
+.cap::after { content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0; pointer-events: none; background: radial-gradient(circle at 50% 100%, color-mix(in srgb, var(--c, #fff) 60%, transparent), transparent 75%); box-shadow: inset 0 0 0 1.5px var(--c, rgb(255 255 255 / 0.6)); }
+.key:active .cap { transform: translateY(5px); }
+.keys :is(.tools, .langs) { touch-action: pan-y; }
+.tools { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 6px 0 18px; }
+.tools .cap { flex-direction: column; gap: 9px; height: 92px; font-size: 12px; line-height: 16px; }
+.tools img { width: 32px; height: 32px; object-fit: contain; }
+.langs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.langs .key { padding-bottom: 4px; }
+.langs .key::before, .langs .cap { border-radius: 11px; }
+.langs .cap { height: 34px; padding: 0 13px; font: 400 12.5px/20px var(--mono); }
+.langs li:first-child .key { --c: #f0814a; color: #f7b592; }
+
+.resume { display: flex; align-items: center; gap: 12px; max-width: 480px; padding: 12px; }
+.resume-icon { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--layer-2); }
+.resume-name { flex: 1; min-width: 0; font-size: 14px; line-height: 20px; }
+.resume-name small { display: block; font-size: 12px; line-height: 16px; color: var(--caption); }
+.round { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--line-2); }
+
+.toys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.toy { border-radius: 20px; background: var(--side); box-shadow: inset 0 0 0 1px var(--line-1); overflow: hidden; }
+.toy header { display: flex; align-items: center; gap: 8px; padding: 10px 8px 0 16px; }
+.toy h3 { font-size: 14px; line-height: 22px; font-weight: 500; white-space: nowrap; }
+.toy header span { flex: 1; min-width: 0; font: 400 11px/18px var(--mono); color: var(--caption); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toy header button { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: var(--text-3); }
+.toy.is-picker { grid-column: 1 / -1; }
+.toy.is-picker .toy-stage { height: auto; padding: 14px 16px 18px; }
+.swap { display: grid; align-items: center; }
+.swap > span { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; gap: 7px; transition: opacity 0.22s, transform 0.4s var(--spring), filter 0.22s; }
+.swap-b, .is-done .swap-a { opacity: 0; filter: blur(4px); }
+.swap-b { transform: translateY(9px); } .is-done .swap-a { transform: translateY(-9px); }
+.is-done .swap-b { opacity: 1; filter: none; transform: none; }
+.toy-stage { height: 136px; padding: 0 16px 6px; display: grid; place-items: center; }
+
+@media (hover: hover) {
+  .act:hover, .picker:hover, .round:hover, .toy header button:hover, .work-links a:hover, .turns li button:hover, .side-foot:hover { background: var(--hover); color: var(--text); }
+  .next button:hover { background: var(--hover); color: var(--text); }
+  .pill.is-solid:hover { background: #fff; }
+  .process > button:hover { color: var(--text); }
+  .plus:hover, .sound:hover { background: #3f4044; }
+  :is(.view-resume, .home-social, .row .pill:not(.is-solid)):hover { filter: brightness(1.14); }
+  .view-resume:hover .sheet { transform: translateY(-5px) rotate(4deg) scale(1.12); box-shadow: 0 5px 9px rgb(0 0 0 / 0.5); }
+  .view-resume:hover .sheet i { animation: line 0.5s var(--out) backwards; }
+  .view-resume:hover .sheet i:nth-child(2) { animation-delay: 0.1s; } .view-resume:hover .sheet i:nth-child(3) { animation-delay: 0.2s; }
+  .home-social:first-child:hover svg { transform: rotate(180deg) scale(1.1); }
+  .home-social:last-child:hover svg { animation: nod 0.6s var(--ease); }
+  .work:hover video { transform: scale(1.03); }
+  .deed:hover { background: var(--layer-1); }
+  .deed:hover img { transform: scale(1.05); }
+  .deed:hover strong svg { transform: translate(2px, -2px); }
+  .key:hover { color: var(--text); }
 }
 
-.wb-processing-label {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: #ffffff;
-  opacity: 0;
-  filter: blur(6px);
-  transform: translate(-50%, calc(-50% + 10px));
-  transition: opacity 400ms cubic-bezier(0.22, 1, 0.36, 1), filter 400ms cubic-bezier(0.22, 1, 0.36, 1), transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+/* ---------- nothing here ---------- */
+.notfound-page { position: fixed; inset: var(--gap); border-radius: 28px; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; overflow: auto; }
+.nf-head { display: none; }
+.nf-ripple-text { position: relative; z-index: 0; width: min(100%, 700px); font-size: clamp(110px, 26vw, 210px); font-weight: 600; line-height: 1.05; letter-spacing: -0.04em; color: #f2ede4; background-size: 100% 100%; background-repeat: no-repeat; user-select: none; touch-action: manipulation; cursor: crosshair; }
+.nf-ripple-text.ripple { color: transparent; }
+.nf-caption { margin-top: 12px; font-size: clamp(20px, 3vw, 28px); line-height: 1.3; font-weight: 500; }
+.nf-body { margin-top: 10px; max-width: 46ch; color: var(--text-3); }
+.nf-hint { margin-top: 20px; font-size: 13px; color: var(--caption); }
+.nf-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 24px; }
+.nf-actions > * { min-height: 40px; padding: 8px 18px; border-radius: 999px; font-size: 14px; line-height: 24px; box-shadow: inset 0 0 0 1px var(--line-2); }
+.nf-actions > :first-child { background: var(--text); color: var(--bg); }
+
+/* the actions get their own row when the name would have to wrap */
+@container main (max-width: 779px) {
+  .card:not(.is-chatting) .who { flex-wrap: wrap; row-gap: 12px; }
+  .card:not(.is-chatting) .actions { width: 100%; }
 }
 
-.wb-water-button.processing .wb-processing-label {
-  opacity: 1;
-  filter: blur(0);
-  transform: translate(-50%, -50%);
+/* ---------- tablets: the rail ---------- */
+@media (max-width: 1099px) {
+  .side { width: 56px; }
+  .brand > :not(.brand-bob), .nav-item-label, .turns, .side-foot { display: none; }
+  .is-folded .brand:hover .brand-bob { opacity: 1; }
+  .nav-bar { gap: 8px; }
 }
 
-.wb-spinner {
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.25);
-  border-top-color: #ffffff;
-  animation: wb-spin 0.8s linear infinite;
+/* ---------- phones: the bar moves under the message box ---------- */
+@media (max-width: 639px) {
+  :root { --gap: 6px; --edge: 18px; --pad: 6px; }
+  .card { flex-direction: column; }
+  .side { display: contents; }
+  .brand { display: none; }
+  .main { order: 1; }
+  .nav-bar, .is-folded .nav-bar { order: 2; flex-direction: row; gap: 2px; margin: 2px var(--pad) var(--pad); border-radius: var(--inner); }
+  .nav-item, .is-folded .nav-item { flex: 1; flex-direction: column; justify-content: center; gap: 2px; height: 48px; padding: 0; border-radius: var(--inner); font-size: 11px; line-height: 14px; }
+  .nav-glint, .nav-ghost, .composer { border-radius: var(--inner); }
+  .nav-item-label, .is-folded .nav-bar .nav-item-label { display: block; opacity: 1; visibility: visible; }
+  .status { height: 22px; font-size: 11px; }
+  .dock { padding: 0 var(--pad) 2px; }
+
+  .sea { margin: var(--pad) var(--pad) 0; height: clamp(110px, calc(var(--app-h, 100dvh) - 540px), 360px); }
+  .is-chatting .sea { height: clamp(84px, 14dvh, 116px); }
+  .day-range > span { gap: 5px; }
+  .day-slider.is-shut { padding-right: 3px; }
+  .sea-ui { inset: 12px 12px auto; }
+  /* the slider is smaller here; the finger still gets a tall strip to grab */
+  .day-slider { height: 24px; gap: 5px; padding: 0 8px 0 3px; }
+  .day-live { height: 18px; padding: 0 6px; font-size: 8.5px; line-height: 18px; }
+  .day-label { width: 10px; height: 10px; }
+  .day-slider input { width: clamp(52px, 17vw, 84px); height: 36px; margin: -6px 0; }
+  .day-slider input::-webkit-slider-runnable-track { height: 2px; }
+  .day-slider input::-webkit-slider-thumb { width: 11px; height: 11px; margin-top: -4.5px; }
+  .float-bob { width: 48px; height: 48px; }
+
+  .who { flex-wrap: wrap; gap: 10px 12px; padding: 10px var(--edge) 8px; }
+  .photo-tile { width: 68px; height: 68px; margin-top: -36px; border-radius: 20px; }
+  .name { font-size: 18px; line-height: 24px; }
+  .actions { width: 100%; }
+  .actions, .home-socials { gap: 6px; }
+
+  .view-resume, .actions .work-with-me { flex: 1 1 auto; justify-content: center; padding: 0 7px; }     /* Safari sets the words a little wider */
+  /* the same row of buttons in every area; what it costs in height, the line above gives */
+  .is-chatting .who { gap: 8px 10px; padding-block: 7px 8px; }
+  .is-chatting .photo-tile { width: 30px; height: 30px; border-radius: 9px; }
+  .is-chatting .name-block { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .is-chatting :is(.nick, .role-more) { display: none; }
+
+  .composer textarea { font-size: 16px; }     /* under 16px iOS zooms the page */
+  .act { width: 34px; height: 34px; }
+  .acts { height: 34px; margin-left: -9px; }
+  .from-you .acts { margin-right: -9px; }
+  .bubble { max-width: 86%; }
+  .works, .toys { grid-template-columns: minmax(0, 1fr); }
+  .deeds { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .deed.is-3d { grid-column: 1 / -1; }
+  .is-3d .deed-art { aspect-ratio: 5 / 2; }
+  .tools { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .tools li { grid-column: span 2; } .tools li:nth-child(n + 4) { grid-column: span 3; }
+  .tools .cap { height: 78px; gap: 7px; }
+  .langs { display: flex; flex-wrap: wrap; gap: 7px; }
+  .langs li { flex: 1 0 auto; }
+  .langs .cap { height: 38px; }
+  .work.is-wide { flex-direction: column; }
+  .work.is-wide .work-art { flex: none; }
+  .menu-keys { display: none; }
+  .commands li { height: 42px; }
+}
+@media (max-width: 379px) {
+  :root { --edge: 14px; }
+  .home-social { width: 34px; }
+  .who .sheet { display: none; }
+  .view-resume .view { white-space: pre; }
+  .view-resume, .home-social, .actions .work-with-me { height: 36px; font-size: 12.5px; }
+  .view-resume, .actions .work-with-me { padding: 0 7px; }
 }
 
-@keyframes wb-spin {
-  to {
-    transform: rotate(360deg);
-  }
+/* low windows, and phones with the keyboard open: the chat comes first */
+@media (max-height: 520px) {
+  .sea, .is-chatting .sea { height: 84px; }
+  .status { display: none; }
+  .photo-tile { width: 44px; height: 44px; margin-top: 0; border-radius: 13px; }
+  .who { padding-block: 8px; }
+  .nav-bar { overflow-y: auto; scrollbar-width: none; flex-shrink: 1; }
+  .brand { margin-bottom: 2px; }
+  .nav-bar, .is-folded .nav-bar { gap: 2px; }
 }
-
-.wb-shimmer-text {
-  background: linear-gradient(100deg, #cfcfc9 25%, #9a9a94 40%, #cfcfc9 55%, #cfcfc9 100%);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: wb-shimmer 1.6s ease-in-out infinite;
-}
-
-@keyframes wb-shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
-}
-
-.wb-result-label {
-  opacity: 0;
-  filter: blur(6px);
-  transform: translate(-50%, calc(-50% + 10px));
-  transition: opacity 400ms cubic-bezier(0.22, 1, 0.36, 1), filter 400ms cubic-bezier(0.22, 1, 0.36, 1), transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.wb-water-button.success .wb-complete-label,
-.wb-water-button.failed .wb-failed-label {
-  opacity: 1;
-  filter: blur(0);
-  transform: translate(-50%, -50%);
-}
-
-.wb-water-button.failed .wb-failed-label {
-  animation: wb-shiver 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) 0.15s both;
-}
-
-@keyframes wb-shiver {
-  0%, 100% { transform: translate(-50%, -50%) translateX(0); }
-  15% { transform: translate(-50%, -50%) translateX(-12px); }
-  30% { transform: translate(-50%, -50%) translateX(9px); }
-  45% { transform: translate(-50%, -50%) translateX(-7px); }
-  60% { transform: translate(-50%, -50%) translateX(5px); }
-  75% { transform: translate(-50%, -50%) translateX(-3px); }
-  90% { transform: translate(-50%, -50%) translateX(2px); }
-}
-
-.wb-water-button.idle .wb-result-label {
-  opacity: 0;
-  filter: blur(8px);
-  transform: translate(-50%, calc(-50% - 14px));
-  transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1), filter 250ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.wb-complete-label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #4ade80;
-}
-
-.wb-failed-label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #f87171;
-}
-
-.wb-retry-label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #ffffff;
-  opacity: 0;
-  filter: blur(6px);
-  transform: translate(-50%, calc(-50% + 10px));
-  transition: opacity 400ms cubic-bezier(0.22, 1, 0.36, 1), filter 400ms cubic-bezier(0.22, 1, 0.36, 1), transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.wb-water-button.retry .wb-retry-label {
-  opacity: 1;
-  filter: blur(0);
-  transform: translate(-50%, -50%);
-}
-
-.wb-water-button.retry .wb-failed-label {
-  opacity: 0;
-  filter: blur(8px);
-  transform: translate(-50%, calc(-50% - 14px));
-  transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1), filter 250ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.wb-retry-icon {
-  flex-shrink: 0;
-  transform: scale(0.85);
-  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.wb-water-button.retry .wb-retry-icon {
-  transform: scale(1);
-}
-
-.wb-home-label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #ffffff;
-  opacity: 0;
-  filter: blur(6px);
-  transform: translate(-50%, calc(-50% + 10px));
-  transition: opacity 400ms cubic-bezier(0.22, 1, 0.36, 1), filter 400ms cubic-bezier(0.22, 1, 0.36, 1), transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.wb-water-button.home .wb-home-label {
-  opacity: 1;
-  filter: blur(0);
-  transform: translate(-50%, -50%);
-}
-
-.wb-water-button.home .wb-complete-label {
-  opacity: 0;
-  filter: blur(8px);
-  transform: translate(-50%, calc(-50% - 14px));
-  transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1), filter 250ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.wb-home-icon {
-  flex-shrink: 0;
-  transform: scale(0.85);
-  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.wb-water-button.home .wb-home-icon {
-  transform: scale(1);
-}
-
-.wb-tick {
-  flex-shrink: 0;
-  transform: scale(0.85);
-  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.wb-water-button.success .wb-tick,
-.wb-water-button.failed .wb-tick {
-  transform: scale(1);
-}
-
-.wb-water-button.success .wb-processing-label,
-.wb-water-button.failed .wb-processing-label {
-  opacity: 0;
-  filter: blur(8px);
-  transform: translate(-50%, calc(-50% - 14px));
-  transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1), filter 250ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
-}
+.has-keyboard .sea { height: 0; }
+.has-keyboard :is(.nav-bar, .who) { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .wb-spinner,
-  .wb-shimmer-text,
-  .wb-water-button.failed .wb-failed-label {
-    animation: none !important;
-  }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
-/* ============ PEN SLIDER (scoped ps-) ============ */
-.ps-stage {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
-/* Fluid: the shell/track/handle are percentage-based, so the slider
-   fills its container at ANY width — no fixed scale transforms. */
-
-.ps-slider-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;   /* slide-to-track spacing reduced 60% (was 40px) — the
-                  text sits closer to the slider, in both preview and
-                  expanded */
-  width: 100%;
-}
-
-.ps-slide-text-wrap {
-  position: relative;
-  width: 54.4%;
-  max-width: 377.6px;
-  pointer-events: none;
-  margin-bottom: -14px;
-  transition: opacity 0.15s ease-out;
-}
-
-.ps-slider-wrap.smooth .ps-slide-text-wrap {
-  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.ps-slide-text {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.ps-shell {
-  position: relative;
-  width: 100%;
-  max-width: 693.849px;
-  height: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ps-track {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 693.849 / 156;
-  height: auto;
-  border-radius: 999px;
-  background: linear-gradient(200deg, #e7e7e7 4%, #0066ff 111%);
-  background-size: calc(100% + var(--value, 0) * 1%);
-  background-position: calc(var(--value, 0) * 1%) 50%;
-  transition: background-size 0.15s ease-out, background-position 0.15s ease-out;
-  border: 1px solid #b1d0ff;
-  box-shadow: 0 14px 16.6px rgba(0, 0, 0, 0.11);
-  cursor: pointer;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  outline: none;
-  overflow: hidden;
-}
-
-.ps-track:focus-visible {
-  box-shadow: 0 14px 16.6px rgba(0, 0, 0, 0.11), 0 0 0 3px rgba(16, 106, 242, 0.55);
-}
-
-.ps-track.smooth {
-  transition: background-size 0.9s cubic-bezier(0.22, 1, 0.36, 1), background-position 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.ps-track::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(200deg, #e7e7e7 4%, #0066ff 111%);
-  background-size: calc(100% + var(--value, 0) * 1%);
-  background-position: calc(var(--value, 0) * 1%) 50%;
-  transition: background-size 0.15s ease-out, background-position 0.15s ease-out;
-  animation: ps-gradient-sway 4.5s ease-in-out infinite alternate;
-  pointer-events: none;
-}
-
-.ps-track.smooth::before {
-  transition: background-size 0.9s cubic-bezier(0.22, 1, 0.36, 1), background-position 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes ps-gradient-sway {
-  from {
-    transform: translateX(-3%);
-  }
-  to {
-    transform: translateX(3%);
-  }
-}
-
-.ps-chevron-fade {
-  position: absolute;
-  left: 36%;
-  top: 19.81%;
-  width: 25.99%;
-  height: 60.38%;
-  pointer-events: none;
-  z-index: 1;
-  transition: opacity 0.15s ease-out;
-}
-
-.ps-track.smooth .ps-chevron-fade {
-  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.ps-track-chevrons {
-  display: block;
-  width: 100%;
-  height: 100%;
-  animation: ps-chevron-flow 2.2s ease-in-out infinite;
-}
-
-@keyframes ps-chevron-flow {
-  0% {
-    opacity: 0;
-    transform: translateX(-8px);
-  }
-  25% {
-    opacity: 0.9;
-  }
-  75% {
-    opacity: 0.9;
-  }
-  100% {
-    opacity: 0;
-    transform: translateX(24px);
-  }
-}
-
-.ps-handle {
-  position: absolute;
-  top: 50%;
-  width: 30.95%;   /* 214.75 / 693.849 — fluid with the track */
-  aspect-ratio: 214.75 / 130;
-  height: auto;
-  border-radius: 999px;
-  background: linear-gradient(184deg, #ffffff 4.7%, #b9d5ff 151%);
-  border: 2px solid #cce0ff;
-  box-shadow: 0 4px 2px rgba(0, 0, 0, 0.09);
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: grab;
-  touch-action: none;
-  will-change: left;
-  z-index: 2;
-}
-
-.ps-handle:active {
-  cursor: grabbing;
-}
-
-.ps-handle.smooth {
-  transition: left 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.ps-handle .ps-pen-icon {
-  display: block;
-  pointer-events: none;
-  width: 61%;
-  height: auto;
-}
-
-.ps-track,
-.ps-handle {
-  -webkit-tap-highlight-color: transparent;
-}
-
-/* ============ COMPONENTS PAGE — MOBILE ============ */
-@media (max-width: 1400px) {
-  .components-page {
-    --page-radius: 24px;   /* mobile radius — shared with the expanded card */
-    width: 100%;
-    aspect-ratio: auto;
-    border-radius: 24px;
-    padding: 20px 18px 22px;   /* identical to about/projects/contact */
-    gap: 12px;
-    position: relative;   /* containing block for the morphing card (mobile only) */
-  }
-  .components-head {
-    margin-top: 0;
-  }
-  /* components page is the densest — reclaim vertical space so the
-     cards can show their previews */
-  .components-page .about-title {
-    font-size: 18px;
-  }
-  .components-page .about-bio {
-    font-size: 10px;
-    line-height: 1.25;
-  }
-  .components-page .about-head {
-    gap: 3px;
-  }
-  .components-grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
-    /* 4 cards don't fit the 517px page — scroll INSIDE the grid.
-       The scrollbar is hidden (clean look); the page rectangle itself
-       never scrolls. NOTE: the JS flips this to visible while a card
-       is morphing/expanded — the scrollport would clip the absolute
-       full-page card (overflow clips descendants even when their
-       containing block is outside). */
-    overflow-y: auto;
-    scrollbar-width: none;
-    /* the morphing card leaves/returns to flow — WITHOUT this, scroll
-       anchoring drifts the grid's scrollTop during the morph and the
-       card lands elsewhere at snap-back (the "suddenly goes up" bug) */
-    overflow-anchor: none;
-    /* gentle snap — a scroll lands on whole cards, so the movement
-       feels intentional, not like a bug */
-    scroll-snap-type: y proximity;
-  }
-  .components-grid::-webkit-scrollbar {
-    display: none;
-  }
-  /* mobile: explicit rows so the sibling never slides up into the
-     morphing card's vacated row */
-  .components-grid .component-card:nth-child(1) {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .components-grid .component-card:nth-child(2) {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .components-grid .component-card:nth-child(3) {
-    grid-column: 1;
-    grid-row: 3;
-  }
-  .components-grid .component-card:nth-child(4) {
-    grid-column: 1;
-    grid-row: 4;
-  }
-  .component-card {
-    padding: 12px 14px 16px;   /* breathing room at the bottom */
-    gap: 8px;
-    border-radius: 16px;
-  }
-  /* ALL FOUR cards unified at the same height — compressed so the
-     page fits 3 full cards + the 4th PEEKS with its header visible
-     (the unmistakable "there's more below" cue, no mask needed).
-     The grid scrolls (with snap) for the rest. */
-  .components-grid .component-card {
-    min-height: 96px;
-    scroll-snap-align: start;
-  }
-  /* previews render SMALLER on mobile (0.45 vs desktop 0.35/0.55) so
-     the compressed cards hold tiny previews — but the EXPANDED state
-     ALWAYS renders scale(1): the morphed component stays full-size,
-     identical to desktop (its fixed widths are unchanged below). */
-  .components-grid .component-card > .component-preview {
-    transform: scale(0.45);
-  }
-  .components-grid .component-card.is-expanded > .component-preview {
-    transform: scale(1);
-  }
-  /* EXACTNESS: the preview and the expanded card render the SAME NORMAL
-     sizes — fixed widths that fit both the small card (305px content)
-     and the expanded card (333px content). The morph grows the card
-     around the component; the component NEVER changes size. */
-  .component-card .wb-water-button,
-  .component-card.is-expanded .wb-water-button {
-    width: 300px;
-  }
-  .component-card .wb-column,
-  .component-card.is-expanded .wb-column {
-    gap: 14px;
-  }
-  .component-card .wb-toggle,
-  .component-card.is-expanded .wb-toggle {
-    padding: 4px;
-  }
-  .component-card .wb-toggle-option,
-  .component-card.is-expanded .wb-toggle-option {
-    font-size: 12px;
-    padding: 6px 16px;
-  }
-  .component-card .wb-pay-label,
-  .component-card .wb-processing-label,
-  .component-card .wb-result-label,
-  .component-card .wb-retry-label,
-  .component-card .wb-home-label,
-  .component-card.is-expanded .wb-pay-label,
-  .component-card.is-expanded .wb-processing-label,
-  .component-card.is-expanded .wb-result-label,
-  .component-card.is-expanded .wb-retry-label,
-  .component-card.is-expanded .wb-home-label {
-    font-size: 20px;
-  }
-  /* pen slider: same width in preview AND expanded — no scale */
-  .component-card .ps-slider-wrap,
-  .component-card.is-expanded .ps-slider-wrap {
-    max-width: 303px;
-    transform: none;
-  }
-  /* pen preview: nudge the slider content slightly UP inside the small
-     card (it sat low/bottom-heavy) — the wrap's own transform is free
-     (the preview scale lives on the parent .component-preview). The
-     EXPANDED card is excluded — the real slider stays exactly centered.
-     The transition makes the nudge glide in/out with the morph instead
-     of popping at the class commit (close: 0 → −10px over 0.55s). */
-  .components-grid .component-card:nth-child(2) .ps-slider-wrap {
-    transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  .components-grid .component-card:nth-child(2):not(.is-expanded) .ps-slider-wrap {
-    transform: translateY(-10px);
-  }
-  /* work with me: normal size; STATIC in the preview (no hover, no
-     click — it only works after the morph) */
-  .component-card .wwm-button,
-  .component-card.is-expanded .wwm-button {
-    transform: none;
-  }
-  .component-card.is-expanded {
-    border-radius: var(--page-radius, 24px);   /* match the page's 24px mobile radius */
-  }
-  .component-name {
-    font-size: 12px;
-  }
-  .component-tag {
-    font-size: 8px;
-  }
-  .component-eye {
-    width: 26px;
-    height: 26px;
-  }
-  .component-download {
-    width: 26px;
-    height: 26px;
-  }
-  .wb-column {
-    gap: 14px;
-  }
-  .wb-toggle-option {
-    padding: 6px 16px;
-    font-size: 12px;
-  }
-  .wb-pay-label,
-  .wb-processing-label,
-  .wb-result-label,
-  .wb-retry-label,
-  .wb-home-label {
-    font-size: 20px;
-  }
-  .wb-spinner {
-    width: 22px;
-    height: 22px;
-  }
-  .wb-water-button {
-    border-radius: 24px;
-  }
-  .ps-slide-text-wrap {
-    margin-bottom: -8px;
-  }
-}
-
-/* ============ AddToCartButton (scoped atc-) ============ */
-/* invisible 14px hover ring — layout stays identical (negative margin
-   cancels the padding), but hover triggers from 14px around the button */
-.atc-wrap {
-  display: inline-block;
-  padding: 14px;
-  margin: -14px;
-  border-radius: 30px;
-  cursor: pointer;
-}
-
-/* center the atc button in the EXPANDED card — the real component
-   mounts as a direct card child (align-items: stretch); margin: auto
-   centers it exactly like the other components (wwm's .wwm-button is
-   centered the same way). SYMMETRIC padding (14px all around — the
-   base) so the button itself centers: the previous padding-bottom: 0
-   left 14px top / 0 bottom, biasing the button ~7px low inside the
-   centered wrap. The preview (small state) keeps its own rule. */
-.component-card.is-expanded .atc-wrap {
-  /* centered — exactly like the other components (wwm's .wwm-button
-     is centered the same way). The button ends up centered in the
-     expanded card, matching water/pen/wwm. */
-  margin: auto;
-  padding: 14px;
-}
-.component-card > .component-preview .atc-wrap {
-  /* IDENTICAL to the expanded state (margin: auto; padding: 14px) —
-     the wrap's styles must NOT change at the class commit, or the
-     button jumps. The button is centered in the preview exactly where
-     the expanded button will be, so the morph is a pure box grow
-     around the center (like the other components) and the swap is
-     invisible. */
-  margin: auto;
-  padding: 14px;
-  /* the preview is STATIC — no hover, no click. The real component
-     only works after the eye-icon morph (same as wwm). */
-  pointer-events: none;
-}
-
-.atc-wrap:hover .atc-btn {
-  transform: translateY(-2px);
-  background: #26262a;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.55),
-    0 2px 4px rgba(0, 0, 0, 0.25),
-    0 14px 34px -10px rgba(0, 0, 0, 0.4);
-}
-.atc-wrap:hover .atc-btn::after {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.24),
-    rgba(255, 255, 255, 0) 100%
-  );
-}
-
-.atc-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  padding: 18px 30px;
-  border: none;
-  border-radius: 16px;
-  background: #1d1d1f; /* off-black — not #000 */
-  color: #fff;
-  font: 600 16px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  letter-spacing: 0.01em;
-  cursor: pointer;
-  user-select: none;
-  overflow: hidden; /* the mask — clips the cart while it travels outside */
-
-  /* emboss: light bevel on top, dark bevel on bottom */
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12), /* subtle edge line */
-    inset 0 -2px 4px rgba(0, 0, 0, 0.6),     /* dark emboss — bottom */
-    0 1px 2px rgba(0, 0, 0, 0.25),
-    0 8px 24px -8px rgba(0, 0, 0, 0.35);
-  transition:
-    transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
-    box-shadow 0.25s ease,
-    background 0.25s ease;
-}
-
-/* static preview: keep the FULL shadow (emboss + outer drop) so the
-   shadow doesn't suddenly appear when the component mounts at the
-   swap — the preview looks exactly like the real button, just smaller. */
-.component-preview .atc-btn {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.6),
-    0 1px 2px rgba(0, 0, 0, 0.25),
-    0 8px 24px -8px rgba(0, 0, 0, 0.35);
-}
-
-/* emboss highlight — soft sheen across the upper-middle, fading out
-   in all directions like light on a domed surface */
-.atc-btn::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 6px;
-  right: 6px;
-  height: 45%;
-  border-radius: 999px;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.22),
-    rgba(255, 255, 255, 0) 100%
-  );
-  -webkit-mask-image: linear-gradient(
-    90deg,
-    transparent 0%,
-    #000 25%,
-    #000 75%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    90deg,
-    transparent 0%,
-    #000 25%,
-    #000 75%,
-    transparent 100%
-  );
-  pointer-events: none;
-}
-
-/* ---------- Morphing text (fixed width — button never resizes) ---------- */
-.atc-morph {
-  position: relative;
-  width: var(--label-w, 90px);
-  height: 18px; /* matches tallest content (18px check) — identical box for both texts */
-  display: grid;
-  place-items: center;
-}
-
-.atc-morph .atc-t1,
-.atc-morph .atc-t2 {
-  grid-area: 1/1;
-  white-space: nowrap;
-}
-.atc-morph .atc-t1 {
-  opacity: 1;
-  filter: blur(0);
-}
-.atc-morph .atc-t2 {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  opacity: 0;
-  filter: blur(7px);
-}
-
-/* checkmark — flex item inside the centered "Added!" text */
-.atc-morph .atc-check {
-  width: 18px;
-  height: 18px;
-  transform: scale(0) rotate(-25deg);
-  opacity: 0;
-}
-
-/* cart icon inside the button — Lucide "shopping-cart" (ISC, commercial-free),
-   mirrored to point left */
-.atc-cart {
-  position: relative;
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-.atc-cart svg {
-  width: 26px;
-  height: 26px;
-  display: block;
-}
-
-/* ============ PLAYER — MOBILE/TABLET (≤1400px) ============
-   The desktop player is tuned for the 1150px card — at 369px the
-   absolute positions collide (search row over the album art, lyrics
-   pill over shuffle/prev). Mobile gets its own compact layout:
-   smaller art, search+exit top-right clear of the art, transport
-   CENTERED at the bottom, lyrics pill above the transport row. */
-@media (max-width: 1400px) {
-  /* album art — EXACTLY the home photo tile's mobile geometry:
-     top 180px + translateY(-50%) (the base rule), left 5%, 96px,
-     4px border, 20px radius — so the photo→album morph is pixel-
-     identical (same size, same position, same frame) */
-  .player-art {
-    left: 5%;
-    top: 180px;
-    width: 96px;
-    height: 96px;
-    border-radius: 20px;
-    border-width: 4px;
-  }
-  /* search + exit — top-right, same row as the art (art ends ~102px,
-     row starts ~112px — no horizontal overlap) */
-  .player-top {
-    top: calc(38% + 10px);
-    right: 3%;
-    gap: 8px;
-  }
-  .player-search-btn {
-    padding: 6px 12px;
-  }
-  .player-search-label {
-    font-size: 11px;
-  }
-  .player-exit {
-    padding: 6px 14px;
-    font-size: 12px;
-  }
-  /* track name — CENTERED below the art (the right-of-art layout
-     looked off on tablet); full width, centered text */
-  .player-meta {
-    top: 50%;
-    left: 0;
-    right: 0;
-    padding: 0 5%;
-    align-items: center;
-    text-align: center;
-  }
-  .player-title {
-    font-size: 18px;
-  }
-  /* progress — full width below the meta */
-  .player-progress {
-    top: 63%;
-    left: 5%;
-    right: 5%;
-  }
-  /* transport — directly BELOW the progress line, centered (the
-     bottom-anchored row floated 100px below the line) */
-  /* mobile: the desktop bottom band disappears (display: contents) and
-     the three items go back to their own absolute placement */
-  .player-bottom {
-    display: contents;
-  }
-  .player-controls {
-    position: absolute;
-    right: 50%;
-    transform: translateX(50%);
-    top: calc(66% + 30px);
-    bottom: auto;
-    gap: 8px;
-    padding-right: 0;   /* mobile: no volume at the row's edge */
-  }
-  .player-side {
-    position: absolute;
-  }
-  /* bigger transport buttons on mobile */
-  .player-ctl {
-    width: 40px;
-    height: 40px;
-  }
-  .player-ctl-sm {
-    width: 34px;
-    height: 34px;
-  }
-  .player-play {
-    width: 52px;
-    height: 52px;
-  }
-  .player-ctl svg {
-    width: 20px;
-    height: 20px;
-  }
-  .player-ctl-sm svg {
-    width: 16px;
-    height: 16px;
-  }
-  .player-play svg {
-    width: 24px;
-    height: 24px;
-  }
-  /* volume — bottom-RIGHT of the card. Back near the bottom edge
-     (the 30% jump was way too high), nudged up just ~2% of the card
-     height from the original 18px spot. */
-  .player-vol {
-    position: absolute;
-    right: 5%;
-    bottom: 28px;
-  }
-  .player-vol-slider {
-    width: 70px;   /* a bit bigger */
-  }
-  /* lyrics pill — bottom-LEFT, same line as the volume slider */
-  .player-side {
-    left: 5%;
-    bottom: 18px;
-  }
-  .player-lyrics-btn {
-    padding: 6px 12px;
-    font-size: 11px;
-  }
-}
-
-/* ============ TABLET (769–1400px) — LAST, wins the cascade ============
-   The mobile layout is a PHONE-width column — stretched to a 1156px
-   tablet it becomes a wide slab (bio wraps awkwardly, button crowds
-   the bottom). Cap the card + nav at a phone-like width and center
-   them, so the mobile layout keeps its intended proportions. Placed
-   at the END of the file so it beats the base .components-page rule
-   (which would otherwise keep the full 1150px width). */
-@media (min-width: 769px) and (max-width: 1400px) {
-  .card,
-  .about-page,
-  .projects-page,
-  .contact-page,
-  .notfound-page,
-  .components-page {
-    width: min(430px, 100%);
-    margin-left: auto;
-    margin-right: auto;
-    /* SAME height for every page — the unified mobile height, so
-       about / projects / contact / components are identical
-       rectangles (the projects height:auto override is gone).
-       The FLOOR (580px): keeps the bottom button stack from colliding
-       with the paragraph / INDIA OPEN TO WORK 2026 row on short windows
-       (a 430px-wide column needs ~557px; phones get a higher floor in
-       the mobile block). */
-    height: clamp(580px, calc(100svh - 192px), 680px);
-  }
-  /* projects: if the cards ever exceed the unified height, scroll
-     INSIDE the rectangle instead of clipping or growing — the page
-     stays the same size as about/contact */
-  .projects-list {
-    overflow-y: auto;
-  }
-  .nav-bar {
-    width: min(430px, 100%);
-    margin-left: auto;
-    margin-right: auto;
-  }
-}
-
-/* ============ PHONES (<=768px): the redesigned bottom stack ============
-   The card floor is 548 (see the unified-rectangle block) so the nav sits
-   fully ABOVE Safari's glass: nav bottom = 212 + card <= 760 < 770.5.
-   Home changes: the actions wrapper dissolves so the resume can move up
-   under the clock, the INDIA OPEN TO WORK 2026 row is removed, and
-   work-with-me + the socials stay pinned to the card's bottom corners
-   (riding up with the shorter card). Projects and the components strip
-   scroll inside their fixed rectangles (the sanctioned pattern). */
-@media (max-width: 768px) {
-  .nav-bar {
-    margin-top: 8px;   /* snug under the card, well clear of the glass */
-  }
-  .projects-list {
-    overflow-y: auto;
-  }
-  .card .meta-row {
-    display: none;     /* INDIA OPEN TO WORK 2026 removed on phones */
-  }
-  .card-actions {
-    display: contents;
-  }
-  .card .view-resume {
-    position: absolute;
-    top: 188px;          /* back up under the clock: 8px clear of the
-                            sky/black boundary (260) and level 8px above
-                            the name line (310) — not hugging either */
-    right: 5.1%;         /* right edge on the github logo's edge (the
-                            socials' own 5.1% inset), as asked */
-    left: auto;
-    bottom: auto;
-    height: 34px;        /* reduced size — a quiet secondary chip */
-    padding: 0 12px;
-    font-size: 12px;
-    gap: 5px;
-  }
-  .card .view-resume svg {
-    width: 12px;
-    height: 12px;
-  }
-  .card .work-with-me {
-    position: absolute;
-    left: 3.6%;
-    bottom: 3.6%;
-    top: auto;
-  }
-}
-
-/* ============ DESKTOP (>1400px): resume chip beside the name ============
-   Same treatment as phones: the actions wrapper dissolves so the chip can
-   sit on the right, level with the name line (the desktop name renders on
-   ONE line), right edge on the clock's 14px inset. Work-with-me is pinned
-   to the spot it always had (the actions box's right: 2.6% / bottom: 5%). */
-@media (min-width: 1401px) {
-  .card-actions {
-    display: contents;
-  }
-  .card .view-resume {
-    position: absolute;
-    top: 250px;          /* rides the X logo's own row (its center sits
-                            at ~272 card-rel): same line, on its left */
-    right: calc(2.3% + 94px);  /* to the LEFT of the X logo with a ~20px
-                            gap: the socials' left edge is 2.3% + their
-                            ~74px width */
-    left: auto;
-    bottom: auto;
-  }
-  .card .work-with-me {
-    position: absolute;
-    right: 2.6%;
-    bottom: 5%;
-    left: auto;
-    top: auto;
-  }
-}
+/* bob's plea keeps between the clock and the slider */
+@media (max-width: 779px) { .raft-ask .long { display: none; } .raft-ask .short { display: block; } }
+@media (max-width: 639px) { .raft-ask { height: 30px; gap: 7px; padding: 0 10px; font-size: 11.5px; } .raft-ask button { display: none; } .pips i { width: 15px; height: 4px; } }
+/* no room for every word beside the sound button: the brain's state is in its menu, and stays here while it loads */
+@media (max-width: 479px) { .picker { padding: 0 8px; } .picker.brain:not(.is-waking) .torph { display: none; } .picker.brain.is-awake { color: var(--blue); } }
+@media (max-width: 339px) { .composer .picker.is-waking { padding: 0 2px; } }
+@media (max-width: 379px) { .composer-row { gap: 5px; } .picker { padding: 0 6px; } .picker .icon { display: none; } .raft-ask { margin: 0 -6px; padding: 0 9px; gap: 6px; font-size: 10.5px; letter-spacing: -0.01em; } }
+@media (max-width: 345px) { .view-resume .view { display: none; } }

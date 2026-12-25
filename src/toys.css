@@ -1,0 +1,838 @@
+/* The four toys. downloads.js cuts these sections out by their marker
+   comments, so keep the markers. */
+
+/* ============ WORK WITH ME COMPONENT (components page) ============
+   Self-contained copy of the home button — scoped wwm- classes so the
+   home page's .work-with-me styles are untouched. */
+.wwm-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 16px;   /* SYMMETRIC — the home button's asymmetric
+                          23px left padding (a home-specific request)
+                          leaked into the components copy, shifting the
+                          eyes+text left inside the pill. Balanced here. */
+  border-radius: 999px;
+  background: #ffffff;
+  color: #151515;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  touch-action: manipulation;
+  /* button reset — it's a <button> now (no mailto on the components
+     page; click blooms the blush for 5s instead) */
+  border: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.wwm-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+}
+
+.wwm-button:active {
+  transform: translateY(0);
+}
+
+.wwm-eyes {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  position: relative;   /* anchor for the blush ovals */
+}
+
+.wwm-eye {
+  position: relative;
+  width: 16px;
+  height: 30px;   /* rx:ry = 106:204 ≈ 1:1.92 — same balance as home */
+  transition: transform 0.15s ease-in-out;   /* blink squash */
+}
+
+/* the dark oval — a PAINTED child (border-radius AA'd by the
+   rasterizer). The glint is NOT clipped by the eye at all: it's a
+   sibling on top, and the part that pokes out the oval's edge lands
+   on the button's white — white-on-white, invisible. No clip → no
+   aliased clip edge, and the glint stays transform-driven
+   (composited → smooth movement). */
+.wwm-eye-oval {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #151515;   /* same dark as the card */
+}
+
+/* blink — the oval squashes to a slit */
+.wwm-eyes.is-blinking .wwm-eye {
+  transform: scaleY(0.06);
+}
+
+.wwm-glint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 73%;
+  height: 34%;
+  border-radius: 50%;
+  background: #ffffff;
+  display: block;
+  z-index: 1;             /* above the oval */
+  will-change: transform;  /* composited layer → smooth movement */
+}
+
+/* blush ovals — same % geometry as the home eyes */
+.wwm-blush {
+  position: absolute;
+  width: 38.26%;
+  height: 22.7%;
+  border-radius: 50%;
+  background: #ff2e2e;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+
+.wwm-blush.left {
+  left: -7.6%;
+  top: 88.2%;
+}
+
+.wwm-blush.right {
+  left: 73.9%;
+  top: 88.2%;
+}
+
+.wwm-button:hover .wwm-blush,
+.wwm-button.is-touched .wwm-blush {
+  opacity: 1;
+}
+
+/* ============ PHOTO TILE ============ */
+
+/* ============ WATER BUTTON (scoped wb-) ============ */
+.wb-stage {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.wb-home-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+.wb-home-view-icon {
+  width: 24px;
+  height: 24px;
+  margin-bottom: 4px;
+}
+
+.wb-home-title {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.wb-home-sub {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  opacity: 0.6;
+}
+
+.wb-home-back {
+  margin-top: 10px;
+  border: none;
+  background: rgb(127 127 127 / 0.28);
+  color: inherit;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease;
+}
+
+.wb-home-back:hover {
+  transform: translateY(-1px);
+}
+
+.wb-home-back:active {
+  transform: translateY(1px);
+}
+
+.wb-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;   /* fill the stage so the button's width:100% resolves */
+}
+
+.wb-toggle {
+  position: relative;
+  display: flex;
+  background: rgb(127 127 127 / 0.16);   /* reads on a dark page and on a light one */
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.wb-toggle-option {
+  flex: 1 1 0;
+  width: calc(50% - 1px);
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  position: relative;
+  z-index: 1;
+  border: none;
+  background: none;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  color: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+  transition: opacity 200ms ease;
+}
+
+.wb-toggle-option.active {
+  opacity: 1;
+}
+
+.wb-toggle-option:disabled {
+  cursor: default;
+}
+
+.wb-toggle-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 4px);
+  background: rgb(127 127 127 / 0.36);
+  border-radius: 999px;
+  transition: left 250ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.wb-toggle-thumb.success {
+  left: 3px;
+}
+
+.wb-toggle-thumb.failure {
+  left: calc(50% + 1px);
+}
+
+.wb-water-button {
+  width: min(208px, 100%);
+  height: 44px;
+  position: relative;
+  z-index: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  isolation: isolate;   /* Safari: keeps the water inside the round corners */
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 20px -8px rgba(0, 0, 0, 0.45);
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  touch-action: manipulation;
+  appearance: none;
+  border: none;
+  padding: 0;
+  background-color: transparent;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+
+.wb-water-button:active {
+  transform: scale(0.97);
+}
+
+.wb-water-button:focus-visible {
+  outline: 2px solid #7aaaff;
+  outline-offset: 3px;
+}
+
+/* the rim of light; it lies over the water, so it stays put while it ripples */
+.wb-water-button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.07), inset 0 -2px 4px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.wb-pay-label,
+.wb-processing-label,
+.wb-result-label,
+.wb-retry-label,
+.wb-home-label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.wb-pay-label {
+  color: #ffffff;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
+  transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1), filter 250ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-water-button.processing .wb-pay-label,
+.wb-water-button.success .wb-pay-label,
+.wb-water-button.failed .wb-pay-label {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translate(-50%, calc(-50% - 14px));
+}
+
+.wb-processing-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffffff;
+  opacity: 0;
+  filter: blur(6px);
+  transform: translate(-50%, calc(-50% + 10px));
+  transition: opacity 400ms cubic-bezier(0.22, 1, 0.36, 1), filter 400ms cubic-bezier(0.22, 1, 0.36, 1), transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-water-button.processing .wb-processing-label {
+  opacity: 1;
+  filter: blur(0);
+  transform: translate(-50%, -50%);
+}
+
+.wb-spinner {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #ffffff;
+  animation: wb-spin 0.8s linear infinite;
+}
+
+@keyframes wb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wb-shimmer-text {
+  background: linear-gradient(100deg, #cfcfc9 25%, #9a9a94 40%, #cfcfc9 55%, #cfcfc9 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: wb-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes wb-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.wb-result-label {
+  opacity: 0;
+  filter: blur(6px);
+  transform: translate(-50%, calc(-50% + 10px));
+  transition: opacity 400ms cubic-bezier(0.22, 1, 0.36, 1), filter 400ms cubic-bezier(0.22, 1, 0.36, 1), transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-water-button.success .wb-complete-label,
+.wb-water-button.failed .wb-failed-label {
+  opacity: 1;
+  filter: blur(0);
+  transform: translate(-50%, -50%);
+}
+
+.wb-water-button.failed .wb-failed-label {
+  animation: wb-shiver 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) 0.15s both;
+}
+
+@keyframes wb-shiver {
+  0%, 100% { transform: translate(-50%, -50%) translateX(0); }
+  15% { transform: translate(-50%, -50%) translateX(-6px); }
+  30% { transform: translate(-50%, -50%) translateX(5px); }
+  45% { transform: translate(-50%, -50%) translateX(-4px); }
+  60% { transform: translate(-50%, -50%) translateX(3px); }
+  75% { transform: translate(-50%, -50%) translateX(-2px); }
+  90% { transform: translate(-50%, -50%) translateX(1px); }
+}
+
+.wb-water-button.idle .wb-result-label {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translate(-50%, calc(-50% - 14px));
+  transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1), filter 250ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-complete-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #4ade80;
+}
+
+.wb-failed-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #f87171;
+}
+
+.wb-retry-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffffff;
+  opacity: 0;
+  filter: blur(6px);
+  transform: translate(-50%, calc(-50% + 10px));
+  transition: opacity 400ms cubic-bezier(0.22, 1, 0.36, 1), filter 400ms cubic-bezier(0.22, 1, 0.36, 1), transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-water-button.retry .wb-retry-label {
+  opacity: 1;
+  filter: blur(0);
+  transform: translate(-50%, -50%);
+}
+
+.wb-water-button.retry .wb-failed-label {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translate(-50%, calc(-50% - 14px));
+  transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1), filter 250ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-retry-icon {
+  flex-shrink: 0;
+  transform: scale(0.85);
+  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-water-button.retry .wb-retry-icon {
+  transform: scale(1);
+}
+
+.wb-home-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffffff;
+  opacity: 0;
+  filter: blur(6px);
+  transform: translate(-50%, calc(-50% + 10px));
+  transition: opacity 400ms cubic-bezier(0.22, 1, 0.36, 1), filter 400ms cubic-bezier(0.22, 1, 0.36, 1), transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-water-button.home .wb-home-label {
+  opacity: 1;
+  filter: blur(0);
+  transform: translate(-50%, -50%);
+}
+
+.wb-water-button.home .wb-complete-label {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translate(-50%, calc(-50% - 14px));
+  transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1), filter 250ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-home-icon {
+  flex-shrink: 0;
+  transform: scale(0.85);
+  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-water-button.home .wb-home-icon {
+  transform: scale(1);
+}
+
+.wb-tick {
+  flex-shrink: 0;
+  transform: scale(0.85);
+  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wb-water-button.success .wb-tick,
+.wb-water-button.failed .wb-tick {
+  transform: scale(1);
+}
+
+.wb-water-button.success .wb-processing-label,
+.wb-water-button.failed .wb-processing-label {
+  opacity: 0;
+  filter: blur(8px);
+  transform: translate(-50%, calc(-50% - 14px));
+  transition: opacity 250ms cubic-bezier(0.22, 1, 0.36, 1), filter 250ms cubic-bezier(0.22, 1, 0.36, 1), transform 250ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-spinner,
+  .wb-shimmer-text,
+  .wb-water-button.failed .wb-failed-label {
+    animation: none !important;
+  }
+}
+
+/* ============ PEN SLIDER (scoped ps-) ============ */
+.ps-stage {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Fluid: the shell/track/handle are percentage-based, so the slider
+   fills its container at ANY width — no fixed scale transforms. */
+
+.ps-slider-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;   /* slide-to-track spacing reduced 60% (was 40px) — the
+                  text sits closer to the slider, in both preview and
+                  expanded */
+  width: min(216px, 100%);
+}
+
+.ps-slide-text-wrap {
+  position: relative;
+  width: 54.4%;
+  max-width: 377.6px;
+  pointer-events: none;
+  margin-bottom: -14px;
+  transition: opacity 0.15s ease-out;
+}
+
+.ps-slider-wrap.smooth .ps-slide-text-wrap {
+  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ps-slide-text {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ps-shell {
+  position: relative;
+  width: 100%;
+  max-width: 693.849px;
+  height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ps-track {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 693.849 / 156;
+  height: auto;
+  border-radius: 999px;
+  background: linear-gradient(200deg, #e7e7e7 4%, #0066ff 111%);
+  background-size: calc(100% + var(--value, 0) * 1%);
+  background-position: calc(var(--value, 0) * 1%) 50%;
+  transition: background-size 0.15s ease-out, background-position 0.15s ease-out;
+  border: 1px solid #b1d0ff;
+  box-shadow: 0 14px 16.6px rgba(0, 0, 0, 0.11);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+  overflow: hidden;
+}
+
+.ps-track:focus-visible {
+  box-shadow: 0 14px 16.6px rgba(0, 0, 0, 0.11), 0 0 0 3px rgba(16, 106, 242, 0.55);
+}
+
+.ps-track.smooth {
+  transition: background-size 0.9s cubic-bezier(0.22, 1, 0.36, 1), background-position 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ps-track::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(200deg, #e7e7e7 4%, #0066ff 111%);
+  background-size: calc(100% + var(--value, 0) * 1%);
+  background-position: calc(var(--value, 0) * 1%) 50%;
+  transition: background-size 0.15s ease-out, background-position 0.15s ease-out;
+  animation: ps-gradient-sway 4.5s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+.ps-track.smooth::before {
+  transition: background-size 0.9s cubic-bezier(0.22, 1, 0.36, 1), background-position 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes ps-gradient-sway {
+  from {
+    transform: translateX(-3%);
+  }
+  to {
+    transform: translateX(3%);
+  }
+}
+
+.ps-chevron-fade {
+  position: absolute;
+  left: 36%;
+  top: 19.81%;
+  width: 25.99%;
+  height: 60.38%;
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 0.15s ease-out;
+}
+
+.ps-track.smooth .ps-chevron-fade {
+  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ps-track-chevrons {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: ps-chevron-flow 2.2s ease-in-out infinite;
+}
+
+@keyframes ps-chevron-flow {
+  0% {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  75% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+.ps-handle {
+  position: absolute;
+  top: 50%;
+  width: 30.95%;   /* 214.75 / 693.849 — fluid with the track */
+  aspect-ratio: 214.75 / 130;
+  height: auto;
+  border-radius: 999px;
+  background: linear-gradient(184deg, #ffffff 4.7%, #b9d5ff 151%);
+  border: 2px solid #cce0ff;
+  box-shadow: 0 4px 2px rgba(0, 0, 0, 0.09);
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+  will-change: left;
+  z-index: 2;
+}
+
+.ps-handle:active {
+  cursor: grabbing;
+}
+
+.ps-handle.smooth {
+  transition: left 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ps-handle .ps-pen-icon {
+  display: block;
+  pointer-events: none;
+  width: 61%;
+  height: auto;
+}
+
+.ps-track,
+.ps-handle {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ============ COMPONENTS PAGE — MOBILE ============ */
+
+/* ============ AddToCartButton (scoped atc-) ============ */
+/* invisible 14px hover ring — layout stays identical (negative margin
+   cancels the padding), but hover triggers from 14px around the button */
+.atc-wrap {
+  display: inline-block;
+  padding: 14px;
+  margin: -14px;
+  border-radius: 30px;
+  cursor: pointer;
+}
+
+.atc-wrap:hover .atc-btn {
+  transform: translateY(-2px);
+  background: #26262a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.55),
+    0 2px 4px rgba(0, 0, 0, 0.25),
+    0 14px 34px -10px rgba(0, 0, 0, 0.4);
+}
+.atc-wrap:hover .atc-btn::after {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24),
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+.atc-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 20px;
+  border: none;
+  border-radius: 14px;
+  background: #1d1d1f; /* off-black — not #000 */
+  color: #fff;
+  font: 600 15px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  user-select: none;
+  overflow: hidden; /* the mask — clips the cart while it travels outside */
+
+  /* emboss: light bevel on top, dark bevel on bottom */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12), /* subtle edge line */
+    inset 0 -2px 4px rgba(0, 0, 0, 0.6),     /* dark emboss — bottom */
+    0 1px 2px rgba(0, 0, 0, 0.25),
+    0 8px 24px -8px rgba(0, 0, 0, 0.35);
+  transition:
+    transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.25s ease,
+    background 0.25s ease;
+}
+
+/* emboss highlight — soft sheen across the upper-middle, fading out
+   in all directions like light on a domed surface */
+.atc-btn::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  right: 6px;
+  height: 45%;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.22),
+    rgba(255, 255, 255, 0) 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    #000 25%,
+    #000 75%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    #000 25%,
+    #000 75%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+/* ---------- Morphing text (fixed width — button never resizes) ---------- */
+.atc-morph {
+  position: relative;
+  width: var(--label-w, 90px);
+  height: 18px; /* matches tallest content (18px check) — identical box for both texts */
+  display: grid;
+  place-items: center;
+}
+
+.atc-morph .atc-t1,
+.atc-morph .atc-t2 {
+  grid-area: 1/1;
+  white-space: nowrap;
+}
+.atc-morph .atc-t1 {
+  opacity: 1;
+  filter: blur(0);
+}
+.atc-morph .atc-t2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  filter: blur(7px);
+}
+
+/* checkmark — flex item inside the centered "Added!" text */
+.atc-morph .atc-check {
+  width: 18px;
+  height: 18px;
+  transform: scale(0) rotate(-25deg);
+  opacity: 0;
+}
+
+/* cart icon inside the button — Lucide "shopping-cart" (ISC, commercial-free),
+   mirrored to point left */
+.atc-cart {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.atc-cart svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}

@@ -1238,32 +1238,26 @@ function contentPoints() {
   return pts;
 }
 
-function ringMargin(ring, pts) {
-  let worst = 1e9;
-  for (const [px, py] of pts) {
-    let m = 1e9;
-    for (let i = 0; i < ring.length; i++) {
-      const a = ring[i], b = ring[(i + 1) % ring.length];
-      const dx = b[0] - a[0], dy = b[1] - a[1];
-      const L2 = dx * dx + dy * dy || 1;
-      let tt = ((px - a[0]) * dx + (py - a[1]) * dy) / L2;
-      tt = Math.max(0, Math.min(1, tt));
-      const d = Math.hypot(px - (a[0] + dx * tt), py - (a[1] + dy * tt));
-      if (d < m) m = d;
+// Is every point inside the ring, at least `margin` from its edge? The fits ask
+// this hundreds of times and mostly hear no, so stop at the first point that
+// fails, and try the one that failed last time first.
+let _tight = 0;
+function holds(ring, pts, margin) {
+  const n = ring.length, need = margin * margin;
+  for (let k = 0; k < pts.length; k++) {
+    const at = (k + _tight) % pts.length, px = pts[at][0], py = pts[at][1];
+    let a = ring[n - 1], inside = false;
+    for (let i = 0; i < n; i++) {
+      const b = ring[i], dx = b[0] - a[0], dy = b[1] - a[1], qx = px - a[0], qy = py - a[1];
+      const tt = Math.max(0, Math.min(1, (qx * dx + qy * dy) / (dx * dx + dy * dy || 1)));
+      const ex = qx - dx * tt, ey = qy - dy * tt;
+      if (ex * ex + ey * ey < need) { _tight = at; return false; }
+      if ((b[1] > py) !== (a[1] > py) && px < ((a[0] - b[0]) * (py - b[1])) / (a[1] - b[1]) + b[0]) inside = !inside;
+      a = b;
     }
-    if (m < worst) worst = m;
+    if (!inside) { _tight = at; return false; }
   }
-  return worst;
-}
-
-function insideRing(ring, px, py) {
-  let ins = false, j = ring.length - 1;
-  for (let i = 0; i < ring.length; i++) {
-    const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
-    if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) ins = !ins;
-    j = i;
-  }
-  return ins;
+  return true;
 }
 
 // rings for the geometric bodies; each grows (uniform scale about its bbox
@@ -1275,8 +1269,7 @@ function fitRing(verts, radii, circ, margin = 36) {
   let ring = null;
   for (let it = 0; it < 90; it++) {
     ring = resampleRing(roundedPoly(V, radii), BODY_N);
-    const m = ringMargin(ring, cpts);
-    const ok = m >= margin && cpts.every(([px, py]) => insideRing(ring, px, py));
+    const ok = holds(ring, cpts, margin);
     if (ok) break;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const [x, y] of V) {
@@ -1322,8 +1315,7 @@ function fitRingPts(pts, circ, margin = 36) {
   const cpts = contentPoints().filter(([px, py]) => px > -400 && px < 1300 && py > -400 && py < 1300);
   let ring = resampleRing(pts, BODY_N);
   for (let it = 0; it < 90; it++) {
-    const m = ringMargin(ring, cpts);
-    const ok = m >= margin && cpts.every(([px, py]) => insideRing(ring, px, py));
+    const ok = holds(ring, cpts, margin);
     if (ok) break;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const [x, y] of ring) {
@@ -1349,8 +1341,7 @@ function slideRightFit(ring, circ, margin = 36) {
   let out = ring.map(([x, y]) => [x + FACE_CX - (x0 + x1) / 2, y]);
   const cpts = contentPoints().filter(([px, py]) => px > -400 && px < 1300 && py > -400 && py < 1300);
   for (let it = 0; it < 120; it++) {
-    const m = ringMargin(out, cpts);
-    const ok = m >= margin && cpts.every(([px, py]) => insideRing(out, px, py));
+    const ok = holds(out, cpts, margin);
     if (ok) break;
     let bx0 = Infinity, bx1 = -Infinity, by0 = Infinity, by1 = -Infinity;
     for (const [x, y] of out) {

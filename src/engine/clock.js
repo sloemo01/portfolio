@@ -196,22 +196,44 @@ export function magPathsAt(tAbs) {
 // the line's end, then swings back to the start for the next line.
 const READ_STEPS = [[-17, -2], [-9, 0], [-1, 1], [8, 0], [16, -2]];
 
+// Where a face's pupils can go: the gaze offsets that keep them in the eye.
+export function gazeField(face) {
+  const e = face.eL, p = face.pL;
+  return { x: e.cx - p.cx, y: e.cy - p.cy, rx: Math.max(20, e.rx - p.rx + 21), ry: Math.max(20, e.ry - p.ry + 10) };
+}
+
 // the held pupils sit at their shape position PLUS the live gaze offset; the
 // morph items render from the raw shape, so without freezing the gaze the
-// pupil pops by the offset (up to ~25 units) the instant a morph starts.
-function gazePupils(face, gaze) {
+// pupil pops by the offset the instant a morph starts. The held pupil is cut
+// off by its eye, so the frozen one is too.
+export function gazePupils(face, gaze) {
   const out = {};
   for (const s of ["L", "R"]) {
-    const p = face["p" + s];
-    if (!p || p.mode >= 0.5) continue;
-    out["pup" + s] = ellipsePath(p.cx + gaze.x, p.cy + gaze.y, p.rx, p.ry, p.rot);
+    const p = face["p" + s], e = face["e" + s];
+    if (!p || p.mode >= 0.5 || p.vis < 0.5) continue;
+    const cx = p.cx + gaze.x, cy = p.cy + gaze.y;
+    if (p.rot || e.rot) { out["pup" + s] = ellipsePath(cx, cy, p.rx, p.ry, p.rot); continue; }
+    let d = "";
+    for (let k = 0; k < 72; k++) {
+      const a = (k / 72) * 2 * Math.PI;
+      let x = cx + p.rx * Math.cos(a), y = cy + p.ry * Math.sin(a);
+      const over = Math.hypot((x - e.cx) / e.rx, (y - e.cy) / e.ry);
+      if (over > 1) { x = e.cx + (x - e.cx) / over; y = e.cy + (y - e.cy) / over; }
+      d += `${k ? "L" : "M"} ${x.toFixed(2)} ${y.toFixed(2)} `;
+    }
+    out["pup" + s] = d + "Z";
   }
   return out;
 }
 
+// the small motion a face makes while it is held, as shapes that replace the
+// drawn ones: the Z's, the sweat drop, the magnifier, the pen...
+const HELD = { 4: chev5PathsAt, 6: magPathsAt, 7: toolPathsAt, 10: penPathsAt, 11: zzzPathsAt, 14: tearPathsAt };
+export const heldPose = (i, ms) => HELD[i]?.(ms) || null;
+
 export function createClock(opts) {
   const { face = 1, only = "", hold = 0, still = false, ff = 0 } = opts;
-  // drive mode (the bobhermes ball): the host drives every face change over
+  // drive mode (an embedded ball): the host drives every face change over
   // postMessage; the auto-cycle waits until setDrive(false).
   let driveOn = !!opts.drive;
   const ONLY = (only || "").split(",").map(Number).filter((n) => n >= 1 && n <= N);
@@ -388,7 +410,7 @@ export function createClock(opts) {
       liveT += dt;
       tPhase += dt;
       if (phase === "hold") {
-        if (!still && !driveOn && tPhase >= holdMs) {
+        if (!still && !driveOn && tPhase >= holdMs && blink.state === "idle") {
           j = SEQ[(SEQ.indexOf(i) + 1) % SEQ.length];
           // same as advance/goto: freeze the last displayed pose, bob incl.
           const live2 = (i === 1 || i === 2) && lastDots;
@@ -518,6 +540,7 @@ export function createClock(opts) {
       frozenMag,
       frozenGaze,
       frozenClock,
+      needle: !still && phase === "hold" && i === 15 ? { "clock#2": transformDR(DATA.extras.clock[DATA.extras.clock.length - 1].d, 0, 0, tickDeg(clock - holdT0), CLOCK_ORIG[0], CLOCK_ORIG[1]) } : null,
       clockTick: phase === "hold" && !still ? tickDeg(tPhase) : 0,
       promptBlink: phase === "hold" && !still && i === 3 ? promptBlink(tPhase) : 1,
       liveT,

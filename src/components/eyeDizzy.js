@@ -271,7 +271,7 @@ function onMouse(e) {
 /* --- public --- */
 
 // Called from a user gesture. iOS refuses motion access otherwise; no
-// prompt is ever shown by us, the OS one appears on the first tap.
+// prompt is ever shown by us, the OS one appears on the first tap on Bob.
 //
 // iOS asks ONCE per site, ever. If that dialog is dismissed or denied it
 // never returns and the sensor is dead for good, so the one attempt we
@@ -314,7 +314,7 @@ export function dizzyState() {
 
 // Wire up whichever source this device has. Desktop needs no permission,
 // so cursor shaking is live immediately; touch devices get motion access
-// requested silently on the first tap — the easter egg is never announced.
+// requested on the first tap on Bob — the easter egg is never announced.
 export function armDizzy() {
   if (armed || typeof window === 'undefined') return
   armed = true
@@ -334,9 +334,9 @@ export function armDizzy() {
     // iOS gates motion behind a prompt that can only be raised from a
     // gesture, and only ever asks ONCE per site — so the ask has to be
     // timed carefully. A shake cannot ask for itself either, since
-    // detecting a shake is exactly what the permission gates. So we ask
-    // at the EARLIEST possible touch: pointerdown/touchstart fire at the
-    // start of the very first interaction.
+    // detecting a shake is exactly what the permission gates. The first
+    // touch here is usually the message box, and a dialog there swallows
+    // it, so only a tap on [data-asks-motion] (Bob in the sea) asks.
     //
     // Chrome on Android also exposes requestPermission(), but access is
     // granted by default there, so it resolves 'granted' with no dialog.
@@ -348,17 +348,16 @@ export function armDizzy() {
 
     const askOnGesture = () => {
       let asking = false
-      const EVENTS = ['pointerdown', 'touchstart', 'pointerup', 'click']
-      const attempt = async () => {
-        if (asking) return
+      const attempt = async (e) => {
+        if (asking || !e.target.closest?.('[data-asks-motion]')) return
         asking = true
         const ok = await enableDizzy()
         asking = false
         if (ok || permState === 'denied' || permState === 'unavailable') {
-          EVENTS.forEach((n) => document.removeEventListener(n, attempt))
+          document.removeEventListener('click', attempt)
         }
       }
-      EVENTS.forEach((n) => document.addEventListener(n, attempt, { passive: true }))
+      document.addEventListener('click', attempt)
     }
 
     if (isIOS && typeof window.DeviceMotionEvent.requestPermission === 'function') {

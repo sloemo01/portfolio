@@ -111,12 +111,12 @@ const rct = (el) => {
   };
 };
 
-export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces = DEFAULT_FACES, hostClass = "tagline", startDelay = 0, earlyOnRole = false }) {
+export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces = DEFAULT_FACES, hostClass = "tagline", startDelay = 0, earlyOnRole = false, onDone: onTyped = null }) {
   // the run list — computed before the state initializers so a scene whose
   // text already finished this session can OPEN on its settled pose
   const textsKey = Array.isArray(texts) && texts.length ? texts : [text];
   const doneKey = textsKey.join("\u0000");
-  const doneAtMount = TYPED_ONCE.has(doneKey);
+  const doneAtMount = !onTyped && TYPED_ONCE.has(doneKey);   // the chat retypes on purpose
   const lastRunI = textsKey.length - 1;
   const lastRunChars = Math.max(0, textsKey[lastRunI].length - 1);
   // the intro is playing → bob types at the original pace (he is part of the
@@ -124,6 +124,7 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
   // change mid-run when the intro hands off.
   const PACE = typeof window !== "undefined" && window.__bdsIntro ? PACE_SLOW : PACE_FAST;
 
+  const onTypedRef = useRef(onTyped);
   const shellRef = useRef(null);
   const lineRef = useRef(null);
   const caretRef = useRef(null);
@@ -317,7 +318,7 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
       // ---- phase machine -------------------------------------------------
       if (R.phase === "wake") {
         if (!R.wakeInit) { measureAll(); recalcDot(); R.wakeInit = true; }
-        const t = Math.min(1, (now - R.phaseT0) / PACE.WAKE_MS);
+        const t = Math.min(1, Math.max(0, now - R.phaseT0) / PACE.WAKE_MS);
         const e = smooth5(t);
         R.morph = { kind: "dot", dir: "out", t: e };
         R.bodyScale = R.endScale + (1 - R.endScale) * e;
@@ -375,7 +376,7 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
         R.bodyFill = DATA.faces[R.faceIdx].color;
         if (now - R.phaseT0 > PACE.MOVE_MS) setPhase("typing", now);
       } else if (R.phase === "dot") {
-        const t = Math.min(1, (now - R.phaseT0) / PACE.DOT_MS);
+        const t = Math.min(1, Math.max(0, now - R.phaseT0) / PACE.DOT_MS);
         const e = smooth5(t);
         R.morph = { kind: "dot", dir: "in", t: e };
         R.bodyScale = 1 + (R.endScale - 1) * e;
@@ -395,7 +396,12 @@ export default function TypebobTyping({ text = DEFAULT_TEXT, texts = null, faces
         if (!R.done && R.run < runsRef.current.length - 1 && now - R.phaseT0 > PACE.DOT_HOLD) setPhase("release", now);
         // the last paragraph's dot has rested: this text is now "typed" for
         // the rest of the session, so a page switch restores it settled
-        if (R.run >= runsRef.current.length - 1) TYPED_ONCE.add(doneKey);
+        if (R.run >= runsRef.current.length - 1) {
+          TYPED_ONCE.add(doneKey);
+          // tell the chat this message is down: it swaps in plain text and
+          // unmounts the scene, so finished messages cost no frames
+          if (onTypedRef.current && now - R.phaseT0 > 160) { const f = onTypedRef.current; onTypedRef.current = null; f(); return; }
+        }
       } else if (R.phase === "release") {
         // the TEXT fades around the resting period; the dot itself stays put
         // and stays visible (it is bob — he does not blink out with the words)

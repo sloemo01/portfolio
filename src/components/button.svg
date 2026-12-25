@@ -5,6 +5,6 @@
 <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.09  0 0 0 0 0.09  0 0 0 0 0.09  0 0 0 0.6 0"/>
 </filter>
 </defs>
-<rect id="Rectangle 1" width="516" height="106.901" rx="35" fill="#181818"/>
-<rect width="516" height="106.901" rx="35" filter="url(#noise)" opacity="0.09"/>
+<rect id="Rectangle 1" width="516" height="106.901" fill="#303034"/>
+<rect width="516" height="106.901" filter="url(#noise)" opacity="0.09"/>
 </svg>
