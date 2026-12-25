@@ -60,7 +60,7 @@ const PROJECTS = [
   {
     id: 'portfolio', name: 'This portfolio', tag: 'react · webgl · open source', art: 'site',
     desc: 'The page you are on: the chat, the 3D sea, the ghost ship and bob. Take it apart and use what you like.',
-    repo: `${GH}/sloemo-portfolio`, license: `${GH}/sloemo-portfolio/blob/main/LICENSE`,
+    repo: `${GH}/portfolio`, license: `${GH}/portfolio/blob/main/LICENSE`,
   },
 ]
 
